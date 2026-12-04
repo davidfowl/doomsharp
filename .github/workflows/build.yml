@@ -78,7 +78,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet workload install wasm-tools
+      - run: dotnet workload install wasm-tools-net10
       - run: dotnet publish Browser/DoomSharp.Browser.csproj -c Release -o artifacts/browser
       - name: Publish alternative NetWasm browser runtime
         if: matrix.browser == 'chromium'
