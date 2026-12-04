@@ -34,6 +34,18 @@ static void Tick(Game game, Buttons buttons = Buttons.None, int count = 1)
     Input input = new() { Held = buttons };
     for (int i = 0; i < count; i++) game.Tick(input, 1.0 / 35);
 }
+static bool RejectsFrameCount(int frameCount)
+{
+    try
+    {
+        _ = TextureAnimation.FrameIndex(0, frameCount);
+    }
+    catch (ArgumentOutOfRangeException ex) when (ex.ParamName == nameof(frameCount))
+    {
+        return true;
+    }
+    return false;
+}
 
 // Builds a minimal valid IWAD byte image (header + lump data + directory) from the given name/bytes pairs,
 // for exercising lump parsing against synthetic/malformed data without needing an on-disk fixture file.
@@ -790,6 +802,15 @@ try
             TextureAnimation.FrameIndex(0, 4) == 0 && TextureAnimation.FrameIndex(7, 4) == 0 &&
             TextureAnimation.FrameIndex(8, 4) == 1 && TextureAnimation.FrameIndex(31, 4) == 3 &&
             TextureAnimation.FrameIndex(32, 4) == 0 && TextureAnimation.FrameIndex(8 * 4 * 97 + 16, 4) == 2);
+        Check("texture-animation-frame-index-rejects-non-positive-count",
+            RejectsFrameCount(0) && RejectsFrameCount(-1));
+        Check("texture-animation-frame-index-positive-count-range",
+            Enumerable.Range(1, 8).All(frameCount =>
+                Enumerable.Range(0, frameCount * TextureAnimation.TicsPerFrame * 2 + 1).All(tics =>
+                {
+                    int frame = TextureAnimation.FrameIndex(tics, frameCount);
+                    return frame >= 0 && frame < frameCount;
+                })));
         // Missing frames (not present in the loaded WAD) fall back to the original static name.
         Check("texture-animation-missing-frame-falls-back",
             TextureAnimation.Flat("NUKAGE1", TextureAnimation.TicsPerFrame, _ => false) == "NUKAGE1" &&

@@ -53,7 +53,12 @@ public static class TextureAnimation
     }
 
     /// <summary>The 0-based frame within an N-frame cycle for a given tic count, independent of framerate.</summary>
-    public static int FrameIndex(int tics, int frameCount) => tics / TicsPerFrame % frameCount;
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="frameCount"/> is not positive.</exception>
+    public static int FrameIndex(int tics, int frameCount)
+    {
+        if (frameCount <= 0) throw new ArgumentOutOfRangeException(nameof(frameCount), frameCount, "Frame count must be positive.");
+        return tics / TicsPerFrame % frameCount;
+    }
 
     /// <summary>Resolves an animated flat name to its current-tic frame, or returns <paramref name="name"/> unchanged if it is not animated or the frame is unavailable.</summary>
     public static string Flat(string name, int tics, Func<string, bool> exists) => Resolve(flatLookup, name, tics, exists);
