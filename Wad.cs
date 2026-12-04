@@ -58,10 +58,15 @@ public sealed class Wad
         }
         return false;
     }
-    public static bool IsMap(string name) => (name.Length == 4 && name[0] == 'E' && char.IsAsciiDigit(name[1]) &&
-        name[2] == 'M' && char.IsAsciiDigit(name[3])) ||
-        (name.Length == 5 && name.StartsWith("MAP", StringComparison.Ordinal) &&
-         char.IsAsciiDigit(name[3]) && char.IsAsciiDigit(name[4]));
+    public static bool IsMap(string name) => name.Length switch
+    {
+        4 => name[0] == 'E' && name[1] is >= '1' and <= '4' &&
+            name[2] == 'M' && name[3] is >= '1' and <= '9',
+        5 when name.StartsWith("MAP", StringComparison.Ordinal) =>
+            name[3] is >= '0' and <= '9' && name[4] is >= '0' and <= '9' &&
+            (name[3] - '0') * 10 + (name[4] - '0') is >= 1 and <= 32,
+        _ => false
+    };
     public static string Name(byte[] b, int offset) =>
         Encoding.ASCII.GetString(b, offset, 8).TrimEnd('\0').ToUpperInvariant();
     public static short I16(byte[] b, int offset) => BinaryPrimitives.ReadInt16LittleEndian(b.AsSpan(offset, 2));

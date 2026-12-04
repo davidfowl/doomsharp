@@ -150,6 +150,18 @@ try
         Buttons unknownBrowserKeyResult = BrowserInput.FromCode(unknownBrowserKey);
         Check($"browser-key-{unknownBrowserKey}", unknownBrowserKeyResult == Buttons.None,
             new { code = unknownBrowserKey, actual = unknownBrowserKeyResult, expected = Buttons.None });
+        (string Name, bool Valid)[] mapNames =
+        [
+            ("E1M1", true), ("E4M9", true),
+            ("MAP01", true), ("MAP32", true),
+            ("E0M1", false), ("E5M1", false), ("E1M0", false), ("E1M10", false),
+            ("MAP00", false), ("MAP33", false), ("MAP99", false),
+            ("MAP0", false), ("MAP001", false), ("MAP-1", false),
+            ("EM11", false), ("E1-X", false), ("e1m1", false), ("map01", false)
+        ];
+        foreach ((string name, bool valid) in mapNames)
+            Check($"wad-is-map-{name}", Wad.IsMap(name) == valid,
+                new { name, valid, actual = Wad.IsMap(name) });
         static string[] Textures(Side side) => [side.Upper, side.Lower, side.Middle];
         static bool RepeatSwitch(int special) => special is 60 or 62 or 69 or 123 or 63 or 99 or 134 or 136;
         foreach (string file in Directory.GetFiles(fixtures, "switch-*.wad").Order(StringComparer.Ordinal))
