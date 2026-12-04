@@ -126,10 +126,30 @@ try
     }
     if (mode is "engine" or "all")
     {
-        Check("shared-browser-weapon-keys", BrowserInput.FromCode("Digit3") == Buttons.Chainsaw &&
-            BrowserInput.FromCode("Digit6") == Buttons.PlasmaRifle &&
-            BrowserInput.FromCode("Digit7") == Buttons.BFG9000 &&
-            BrowserInput.FromCode("F1") == Buttons.Menu);
+        (string Code, Buttons Expected)[] browserKeys =
+        [
+            ("KeyW", Buttons.Forward), ("ArrowUp", Buttons.Forward),
+            ("KeyS", Buttons.Back), ("ArrowDown", Buttons.Back),
+            ("KeyA", Buttons.Left), ("KeyD", Buttons.Right),
+            ("ArrowLeft", Buttons.TurnLeft), ("ArrowRight", Buttons.TurnRight),
+            ("KeyE", Buttons.Use), ("Space", Buttons.Use),
+            ("ShiftLeft", Buttons.Run), ("ShiftRight", Buttons.Run),
+            ("ControlLeft", Buttons.Fire), ("ControlRight", Buttons.Fire), ("Mouse0", Buttons.Fire),
+            ("Digit1", Buttons.Pistol), ("Digit2", Buttons.Shotgun), ("Digit3", Buttons.Chainsaw),
+            ("Digit4", Buttons.Chaingun), ("Digit5", Buttons.RocketLauncher),
+            ("Digit6", Buttons.PlasmaRifle), ("Digit7", Buttons.BFG9000),
+            ("Tab", Buttons.Map), ("KeyR", Buttons.Restart), ("F1", Buttons.Menu),
+            ("F5", Buttons.Save), ("F9", Buttons.Load)
+        ];
+        foreach ((string code, Buttons expected) in browserKeys)
+        {
+            Buttons actual = BrowserInput.FromCode(code);
+            Check($"browser-key-{code}", actual == expected, new { code, actual, expected });
+        }
+        const string unknownBrowserKey = "NotAKey";
+        Buttons unknownBrowserKeyResult = BrowserInput.FromCode(unknownBrowserKey);
+        Check($"browser-key-{unknownBrowserKey}", unknownBrowserKeyResult == Buttons.None,
+            new { code = unknownBrowserKey, actual = unknownBrowserKeyResult, expected = Buttons.None });
         static string[] Textures(Side side) => [side.Upper, side.Lower, side.Middle];
         static bool RepeatSwitch(int special) => special is 60 or 62 or 69 or 123 or 63 or 99 or 134 or 136;
         foreach (string file in Directory.GetFiles(fixtures, "switch-*.wad").Order(StringComparer.Ordinal))
