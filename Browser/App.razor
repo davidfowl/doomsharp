@@ -21,6 +21,10 @@ The two versions share the C# game engine and bundled Freedoom assets.</p>
 </div>
 <p id="status" role="status">@status</p>
 <canvas id="game" width="640" height="400" tabindex="0" aria-label="DoomSharp game"></canvas>
+@if (gamepadControlsEnabled)
+{
+<p id="gamepad-status">@gamepadStatus</p>
+}
 <p>Freedoom starts automatically without sound. Click the game to enable sound and capture the mouse. WASD moves, arrows turn,
 Ctrl/click fires, E/Space uses, Shift runs, 1-7 selects weapons, Tab maps,
 R restarts, F1 opens the menu, F5/Save Game saves, F9/Load Game loads. Esc releases the pointer and pauses. Click to resume.</p>
@@ -44,6 +48,9 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
     Game? benchmarkGame;
     IJSObjectReference? host;
     DotNetObjectReference<App>? reference;
+    bool gamepadControlsEnabled;
+    Buttons gamepadHeld;
+    string gamepadStatus = "Gamepad disconnected";
     string status = "Loading Freedoom...", map = "";
     bool loading = true;
     bool muted { get; set; }
@@ -56,6 +63,7 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
         host = await JS.InvokeAsync<IJSObjectReference>("import", "./host.js");
         reference = DotNetObjectReference.Create(this);
         await host.InvokeVoidAsync("initialize", reference);
+        gamepadControlsEnabled = await host.InvokeAsync<bool>("gamepadControlsEnabled");
         await LoadFreedoom();
         StateHasChanged();
     }
@@ -184,13 +192,31 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
     }
 
     [JSInvokable]
-    public async Task<byte[]> Frame(double milliseconds, double mouseX, bool active)
+    public async Task<byte[]> Frame(double milliseconds, double mouseX, bool active,
+        bool gamepadConnected, double gamepadHorizontal, double gamepadVertical, int gamepadButtons)
     {
         Game? frameGame = game;
         if (frameGame != null)
         {
+            if (gamepadControlsEnabled)
+            {
+                string nextGamepadStatus = gamepadConnected ? "Gamepad connected" : "Gamepad disconnected";
+                if (gamepadStatus != nextGamepadStatus)
+                {
+                    gamepadStatus = nextGamepadStatus;
+                    StateHasChanged();
+                }
+            }
             if (active)
             {
+                if (gamepadControlsEnabled)
+                {
+                    input.Set(gamepadHeld, false);
+                    gamepadHeld = gamepadConnected ?
+                        BrowserInput.FromGamepad(gamepadHorizontal, gamepadVertical, gamepadButtons) :
+                        Buttons.None;
+                    input.Set(gamepadHeld, true);
+                }
                 if (previous >= 0) accumulator += Math.Clamp((milliseconds - previous) / 1000, 0, .25);
                 input.MouseX += mouseX;
                 while (accumulator >= 1.0 / 35)
@@ -259,6 +285,7 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
     public void ResetInput()
     {
         input.Held = Buttons.None;
+        gamepadHeld = Buttons.None;
         inputEvents.Clear();
         input.MouseX = 0;
         previous = -1;
