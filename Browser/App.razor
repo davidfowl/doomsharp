@@ -233,10 +233,8 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
                 input.MouseX += mouseX;
                 while (accumulator >= 1.0 / 35)
                 {
-                    HashSet<Buttons> changed = [];
-                    while (inputEvents.TryPeek(out var next) && changed.Add(next.Button))
+                    while (inputEvents.TryDequeue(out var next))
                     {
-                        inputEvents.Dequeue();
                         input.Set(next.Button, next.Down);
                     }
                     frameGame.Tick(input, 1.0 / 35);

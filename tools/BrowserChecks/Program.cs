@@ -334,6 +334,24 @@ try
     }
     Check("touch-actions-reach-game-input", touchPassed.All(passed => passed),
         new { actions = touchButtons.Select((item, i) => new { item.Id, item.Button, passed = touchPassed[i] }).ToArray() });
+    await page.Locator("#touch-forward").DispatchEventAsync("pointerdown", new
+    {
+        pointerId = 2,
+        pointerType = "touch",
+        isPrimary = true,
+        buttons = 1
+    });
+    await page.Locator("#touch-forward").DispatchEventAsync("pointerup", new
+    {
+        pointerId = 2,
+        pointerType = "touch",
+        isPrimary = true,
+        buttons = 0
+    });
+    await page.WaitForTimeoutAsync(250);
+    int sameTickState = await page.EvaluateAsync<int>(
+        "async () => { const module = await import('./host.js'); return await module.touchState(); }");
+    Check("touch-same-tick-down-up-does-not-remain-held", (sameTickState & 1) == 0, sameTickState);
     await page.Locator(".touch-controls").ScreenshotAsync(new()
     {
         Path = Path.Combine(output, "touch-controls.png")
