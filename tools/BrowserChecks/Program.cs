@@ -106,6 +106,10 @@ try
     await page.WaitForTimeoutAsync(250);
     string gamepadStatus = await page.Locator("#gamepad-status").TextContentAsync() ?? "";
     Check("gamepad-connected-disconnected-state", gamepadStatus == "Gamepad disconnected", gamepadStatus);
+    await page.Locator("#gamepad-status").ScreenshotAsync(new()
+    {
+        Path = Path.Combine(output, "gamepad-status-disconnected.png")
+    });
     // A fixed sleep here raced with the browser's main thread staying busy servicing the
     // WASM autoplay render loop (this runs before the game is paused), which could leave
     // the scroll unprocessed by the time the assertion ran under Firefox on loaded CI
