@@ -365,6 +365,7 @@ public sealed class Renderer
         if (game.Health <= 0) return;
         string name = game.SelectedWeapon switch
         {
+            Weapon.Fist => game.FireTime > 0 ? "PISGB0" : "PISGA0",
             Weapon.RocketLauncher => game.RocketFireTicks > 12 ? "MISGB0" : "MISGA0",
             Weapon.Chaingun => game.ChaingunFrame == 0 ? "CHGGA0" : "CHGGB0",
             Weapon.Shotgun => game.FireTime > .65 ? "SHTGB0" : "SHTGA0",
