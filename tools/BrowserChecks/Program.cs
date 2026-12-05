@@ -57,6 +57,11 @@ try
         window.soundStarts = 0;
         window.audioContexts = [];
         window.inputTrace = [];
+        window.fakeGamepads = [];
+        Object.defineProperty(navigator, "getGamepads", {
+            configurable: true,
+            value: () => window.fakeGamepads
+        });
         for (const name of ['keydown','keyup','blur','focus','pointerlockchange'])
             window.addEventListener(name, event => {
                 window.inputTrace.push({name,code:event.code,focus:document.activeElement?.id,
@@ -83,10 +88,24 @@ try
         };
         """);
     IResponse bundledWad = await page.RunAndWaitForResponseAsync(
-        () => page.GotoAsync(args[0]),
+        () => page.GotoAsync(new Uri(baseUri, "?gamepadControls=davidfowl").AbsoluteUri),
         response => response.Url == new Uri(baseUri, "assets/freedoom/freedoom1.wad").AbsoluteUri);
     await page.GetByRole(AriaRole.Button, new() { Name = "Restart Freedoom", Exact = true }).WaitForAsync();
     ILocator canvas = page.Locator("#game");
+    Check("gamepad-dead-zone-filtering",
+        BrowserInput.FromGamepad(0.1, -0.1, 0) == Buttons.None);
+    Check("gamepad-axis-mapping",
+        BrowserInput.FromGamepad(-0.8, -0.8, 0) == (Buttons.Forward | Buttons.TurnLeft));
+    Check("gamepad-face-button-mapping",
+        BrowserInput.FromGamepad(0, 0, (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3))
+            == (Buttons.Fire | Buttons.Use | Buttons.Run | Buttons.Pistol));
+    Check("gamepad-weapon-selection-mapping",
+        BrowserInput.FromGamepad(0, 0, (1 << 4) | (1 << 5))
+            == (Buttons.Shotgun | Buttons.Chaingun));
+    await page.EvaluateAsync("() => { window.fakeGamepads = []; }");
+    await page.WaitForTimeoutAsync(250);
+    string gamepadStatus = await page.Locator("#gamepad-status").TextContentAsync() ?? "";
+    Check("gamepad-connected-disconnected-state", gamepadStatus == "Gamepad disconnected", gamepadStatus);
     // A fixed sleep here raced with the browser's main thread staying busy servicing the
     // WASM autoplay render loop (this runs before the game is paused), which could leave
     // the scroll unprocessed by the time the assertion ran under Firefox on loaded CI
