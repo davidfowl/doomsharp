@@ -83,7 +83,7 @@ try
         };
         """);
     IResponse bundledWad = await page.RunAndWaitForResponseAsync(
-        () => page.GotoAsync(args[0]),
+        () => page.GotoAsync(new Uri(baseUri, "?touchControls=davidfowl").AbsoluteUri),
         response => response.Url == new Uri(baseUri, "assets/freedoom/freedoom1.wad").AbsoluteUri);
     await page.GetByRole(AriaRole.Button, new() { Name = "Restart Freedoom", Exact = true }).WaitForAsync();
     ILocator canvas = page.Locator("#game");
@@ -297,6 +297,48 @@ try
     Check("Freedoom-fires-before-first-click", autoplayHud.Contains("PISTOL", StringComparison.Ordinal)
         && !autoplayHud.Contains("AMMO 50 ", StringComparison.Ordinal), autoplayHud);
     Check("autoplay-remains-silent", await page.EvaluateAsync<bool>("window.audioContexts.length === 0 && window.soundStarts === 0"));
+    (string Id, int Button)[] touchButtons =
+    [
+        ("#touch-forward", 1),
+        ("#touch-back", 2),
+        ("#touch-turn-left", 16),
+        ("#touch-turn-right", 32),
+        ("#touch-fire", 64),
+        ("#touch-use", 128)
+    ];
+    bool[] touchPassed = new bool[touchButtons.Length];
+    for (int i = 0; i < touchButtons.Length; i++)
+    {
+        (string id, int button) = touchButtons[i];
+        await page.Locator(id).DispatchEventAsync("pointerdown", new
+        {
+            pointerId = 1,
+            pointerType = "touch",
+            isPrimary = true,
+            buttons = 1
+        });
+        await page.WaitForTimeoutAsync(250);
+        int downState = await page.EvaluateAsync<int>(
+            "async () => { const module = await import('./host.js'); return await module.touchState(); }");
+        await page.Locator(id).DispatchEventAsync("pointerup", new
+        {
+            pointerId = 1,
+            pointerType = "touch",
+            isPrimary = true,
+            buttons = 0
+        });
+        await page.WaitForTimeoutAsync(250);
+        int upState = await page.EvaluateAsync<int>(
+            "async () => { const module = await import('./host.js'); return await module.touchState(); }");
+        touchPassed[i] = (downState & button) != 0 && (upState & button) == 0;
+    }
+    Check("touch-actions-reach-game-input", touchPassed.All(passed => passed),
+        new { actions = touchButtons.Select((item, i) => new { item.Id, item.Button, passed = touchPassed[i] }).ToArray() });
+    await page.Locator(".touch-controls").ScreenshotAsync(new()
+    {
+        Path = Path.Combine(output, "touch-controls.png")
+    });
+    await page.WaitForTimeoutAsync(250);
     await CheckPageScroll("active-wheel-outside-canvas-scrolls-page", false);
     await canvas.ClickAsync();
     await page.WaitForFunctionAsync("window.audioContexts.some(context => context.state === 'running')");
