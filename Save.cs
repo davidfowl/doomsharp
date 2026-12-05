@@ -46,6 +46,7 @@ namespace DoomSharp;
 /// persisted facing distinct from their position), so there is nothing else live to round-trip here.
 /// <see cref="Cells"/> and the three new weapon ownership flags are trailing optional fields (version 6);
 /// older saves default them to zero/false without changing the version-5 actor-position format.
+/// <see cref="Game.HasBerserk"/> is a trailing optional field (version 7); older saves default it to false.
 /// </summary>
 public sealed record SaveGameState(
     int Version, string Map, double PositionX, double PositionY, double Angle, double Feet,
@@ -57,7 +58,8 @@ public sealed record SaveGameState(
     double[]? ActorChaseMemory = null, double?[]? ActorLastKnownTargetX = null,
     double?[]? ActorLastKnownTargetY = null, int[]? ActorTargetIndex = null,
     double[]? ActorPositionX = null, double[]? ActorPositionY = null,
-    int Cells = 0, bool HasChainsaw = false, bool HasPlasmaRifle = false, bool HasBFG9000 = false);
+    int Cells = 0, bool HasChainsaw = false, bool HasPlasmaRifle = false, bool HasBFG9000 = false,
+    bool HasBerserk = false);
 
 [JsonSerializable(typeof(SaveGameState))]
 public sealed partial class SaveJsonContext : JsonSerializerContext;

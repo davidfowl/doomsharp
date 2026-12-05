@@ -898,9 +898,31 @@ try
                 new { active, game.Items, game.TotalItems });
             string save = game.Save();
             bool restored = game.TryLoad(save, out string? error);
+            bool berserkRestored = type != 2023 || game.HasBerserk;
             Check($"powerup-{type}-save-reset", restored && game.InvulnerabilityTime == 0 &&
                 game.InvisibilityTime == 0 && game.RadiationSuitTime == 0 && game.LightAmpTime == 0 &&
-                !game.HasComputerMap && !game.HasBerserk, new { restored, error });
+                !game.HasComputerMap && (type != 2023 ? !game.HasBerserk : berserkRestored),
+                new { restored, error, game.HasBerserk });
+        }
+        {
+            Game before = Load("powerup-2023");
+            Tick(before);
+            string save = before.Save();
+            Check("savegame-berserk-round-trip",
+                before.HasBerserk && save.Contains("\"Version\":7") && save.Contains("\"HasBerserk\":true"),
+                new { before.HasBerserk, save });
+            Game restored = Load("powerup-2023");
+            bool loaded = restored.TryLoad(save, out string? loadError);
+            Check("savegame-berserk-restored", loaded && restored.HasBerserk,
+                new { loaded, loadError, restored.HasBerserk });
+
+            string legacyJson = Regex.Replace(save, @",""HasBerserk"":true", "");
+            legacyJson = Regex.Replace(legacyJson, "\"Version\":7", "\"Version\":6");
+            Game legacy = Load("powerup-2023");
+            bool legacyLoaded = legacy.TryLoad(legacyJson, out string? legacyError);
+            Check("savegame-berserk-legacy-default",
+                legacyLoaded && !legacy.HasBerserk,
+                new { legacyLoaded, legacyError, legacy.HasBerserk });
         }
         foreach (string kind in new[] { "control", "invulnerability", "radsuit" })
         {
