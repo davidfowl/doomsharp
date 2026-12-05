@@ -4,6 +4,21 @@ body { margin: 1.5rem auto; padding: 0 1rem; max-width: 70rem; }
 button, input { font: inherit; }
 canvas { display: block; width: min(100%, 960px); height: auto; background: black; image-rendering: pixelated; }
 canvas:focus { outline: 2px solid #9cf; }
+.touch-controls {
+    width: min(100%, 24rem);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(4rem, 1fr));
+    gap: .5rem;
+    margin: .75rem 0;
+    touch-action: none;
+}
+.touch-controls button {
+    min-height: 3.5rem;
+    padding: .5rem;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
 #status { min-height: 1.5em; }
 a { color: #9cf; }
 #blazor-error-ui { display: none; background: #600; padding: 1rem; }
