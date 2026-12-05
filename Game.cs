@@ -1566,7 +1566,7 @@ public sealed class Game
     /// airborne.
     /// </summary>
     public string Save() => JsonSerializer.Serialize(new SaveGameState(
-        6, Map.Name, Position.X, Position.Y, Angle, Feet,
+        7, Map.Name, Position.X, Position.Y, Angle, Feet,
         Health, Armor, Bullets, Shells, Rockets, HasShotgun, HasChaingun, HasRocketLauncher, SelectedWeapon,
         Keys, Kills, Secrets, Time, [.. foundSecrets],
         [.. Actors.Select(a => a.Removed)], [.. Actors.Select(a => a.Health)], Items,
@@ -1578,7 +1578,7 @@ public sealed class Game
         [.. Actors.Select(a => a.LastKnownTargetPosition?.Y)],
         [.. Actors.Select(a => a.Target == null ? -1 : Actors.IndexOf(a.Target))],
         [.. Actors.Select(a => a.Position.X)],
-        [.. Actors.Select(a => a.Position.Y)], Cells, HasChainsaw, HasPlasmaRifle, HasBFG9000),
+        [.. Actors.Select(a => a.Position.Y)], Cells, HasChainsaw, HasPlasmaRifle, HasBFG9000, HasBerserk),
         SaveJsonContext.Default.SaveGameState);
 
     /// <summary>
@@ -1597,7 +1597,7 @@ public sealed class Game
         try { state = JsonSerializer.Deserialize(json, SaveJsonContext.Default.SaveGameState); }
         catch (JsonException ex) { error = $"malformed save ({ex.Message})"; return false; }
         if (state == null) { error = "empty save."; return false; }
-        if (state.Version is not (1 or 2 or 3 or 4 or 5 or 6)) { error = $"unsupported save version {state.Version}."; return false; }
+        if (state.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7)) { error = $"unsupported save version {state.Version}."; return false; }
         if (!Wad.Maps.Contains(state.Map)) { error = $"save references unknown map {state.Map}."; return false; }
         if (!double.IsFinite(state.PositionX) || !double.IsFinite(state.PositionY) || !double.IsFinite(state.Angle) ||
             !double.IsFinite(state.Feet) || !double.IsFinite(state.Time))
@@ -1758,7 +1758,8 @@ public sealed class Game
         visitedSectors.Clear();
         visitedSectors.Add(Map.FindSector(Position));
         InvulnerabilityTime = InvisibilityTime = RadiationSuitTime = LightAmpTime = 0;
-        HasComputerMap = HasBerserk = false;
+        HasComputerMap = false;
+        HasBerserk = state.HasBerserk;
         Health = state.Health; Armor = state.Armor; Bullets = state.Bullets; Shells = state.Shells; Rockets = state.Rockets;
         Cells = state.Cells;
         HasShotgun = state.HasShotgun; HasChaingun = state.HasChaingun; HasRocketLauncher = state.HasRocketLauncher;
