@@ -8,12 +8,12 @@ public enum Buttons
     None = 0, Forward = 1, Back = 2, Left = 4, Right = 8, TurnLeft = 16, TurnRight = 32,
     Fire = 64, Use = 128, Run = 256, Restart = 512, Pistol = 1024, Shotgun = 2048, Map = 4096,
     Chaingun = 8192, RocketLauncher = 16384, Save = 32768, Load = 65536,
-    Chainsaw = 1048576, PlasmaRifle = 262144, BFG9000 = 524288, Menu = 131072
+    Chainsaw = 1048576, PlasmaRifle = 262144, BFG9000 = 524288, Menu = 131072, Fist = 2097152
 }
 
 public enum MenuScreen { Main, Options, QuitConfirm }
 
-public enum Weapon { Pistol, Shotgun, Chaingun, RocketLauncher, Chainsaw, PlasmaRifle, BFG9000 }
+public enum Weapon { Pistol, Shotgun, Chaingun, RocketLauncher, Chainsaw, PlasmaRifle, BFG9000, Fist }
 
 public sealed class Input
 {
@@ -98,11 +98,11 @@ public sealed class Game
     public int PlasmaFlashTicks { get; private set; }
     public int BFGFlashTicks { get; private set; }
     /// <summary>Has no magazine; shows a dash in the HUD like the classic chainsaw/fist slots.</summary>
-    public bool WeaponHasNoAmmo => SelectedWeapon == Weapon.Chainsaw;
+    public bool WeaponHasNoAmmo => SelectedWeapon is Weapon.Fist or Weapon.Chainsaw;
     public int Ammo => SelectedWeapon switch
     {
         Weapon.Shotgun => Shells, Weapon.RocketLauncher => Rockets,
-        Weapon.PlasmaRifle or Weapon.BFG9000 => Cells, Weapon.Chainsaw => 0, _ => Bullets
+        Weapon.PlasmaRifle or Weapon.BFG9000 => Cells, Weapon.Fist or Weapon.Chainsaw => 0, _ => Bullets
     };
     public int Keys { get; private set; }
     public int Kills { get; private set; }
@@ -367,6 +367,7 @@ public sealed class Game
         if (Health > 0)
         {
             if ((pressed & Buttons.Map) != 0) Automap = !Automap;
+            if ((pressed & Buttons.Fist) != 0) SelectWeapon(Weapon.Fist);
             if ((pressed & Buttons.Pistol) != 0) SelectWeapon(Weapon.Pistol);
             if ((pressed & Buttons.Shotgun) != 0) SelectWeapon(Weapon.Shotgun);
             if ((pressed & Buttons.Chaingun) != 0) SelectWeapon(Weapon.Chaingun);
@@ -941,7 +942,8 @@ public sealed class Game
         {
             if (fire && FireTime == 0)
             {
-                if (SelectedWeapon == Weapon.RocketLauncher) ShootRocket();
+                if (SelectedWeapon == Weapon.Fist) Punch();
+                else if (SelectedWeapon == Weapon.RocketLauncher) ShootRocket();
                 else if (SelectedWeapon == Weapon.PlasmaRifle) ShootPlasma();
                 else if (SelectedWeapon == Weapon.BFG9000) ShootBfg();
                 else if (SelectedWeapon == Weapon.Chainsaw) Saw();
@@ -1055,6 +1057,36 @@ public sealed class Game
         }
         if (target != null) { Hurt(target, random.Next(1, 11) * 2); PlaySound?.Invoke("SAWFUL"); }
         else PlaySound?.Invoke("SAWIDL");
+    }
+
+    void Punch()
+    {
+        FireTime = .15;
+        Vec direction = new(Math.Cos(Angle), Math.Sin(Angle));
+        Actor? target = null;
+        double nearest = 64;
+        foreach (Actor actor in Actors)
+        {
+            if (actor.Removed || actor.Health <= 0 || (!actor.Enemy && actor.Type != 2035)) continue;
+            Vec relative = actor.Position - Position;
+            double distance = Vec.Dot(relative, direction);
+            double off = Math.Abs(Vec.Cross(relative, direction));
+            if (distance > 0 && distance < nearest && off < actor.Radius + 20 &&
+                Map.ClearSight(Position, actor.Position, Eye))
+            {
+                target = actor;
+                nearest = distance;
+            }
+        }
+        if (target == null)
+        {
+            PlaySound?.Invoke("PISTOL");
+            return;
+        }
+        int damage = (random.Next(1, 11) * 2);
+        if (HasBerserk) damage *= 10;
+        Hurt(target, damage);
+        PlaySound?.Invoke("PUNCH");
     }
 
     void Hitscan(double angle)

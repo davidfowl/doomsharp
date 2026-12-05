@@ -112,8 +112,7 @@ see [PROGRESS.md](../PROGRESS.md) for scope and verification; in-flight projecti
 are not preserved).
 Classic switch textures and buttons supply the bounded feedback above.
 
-Still incomplete: fist/Berserk melee and exact powerup parity,
-monster states/AI/physics/RNG,
+Still incomplete: exact powerup parity, monster states/AI/physics/RNG,
 other moving-sector/switch specials, E4 boss actions,
 pre-level menus, multiplayer and original visual/timing/audio
 parity. No PWAD overlay stacking, Hexen/UDMF, extended nodes, Boom/MBF/DEHACKED or

@@ -190,9 +190,10 @@ try
             ("KeyE", Buttons.Use), ("Space", Buttons.Use),
             ("ShiftLeft", Buttons.Run), ("ShiftRight", Buttons.Run),
             ("ControlLeft", Buttons.Fire), ("ControlRight", Buttons.Fire), ("Mouse0", Buttons.Fire),
-            ("Digit1", Buttons.Pistol), ("Digit2", Buttons.Shotgun), ("Digit3", Buttons.Chainsaw),
-            ("Digit4", Buttons.Chaingun), ("Digit5", Buttons.RocketLauncher),
-            ("Digit6", Buttons.PlasmaRifle), ("Digit7", Buttons.BFG9000),
+            ("Digit1", Buttons.Fist), ("Digit2", Buttons.Pistol), ("Digit3", Buttons.Shotgun),
+            ("Digit4", Buttons.Chainsaw), ("Digit5", Buttons.Chaingun),
+            ("Digit6", Buttons.RocketLauncher), ("Digit7", Buttons.PlasmaRifle),
+            ("Digit8", Buttons.BFG9000),
             ("Tab", Buttons.Map), ("KeyR", Buttons.Restart), ("F1", Buttons.Menu),
             ("F5", Buttons.Save), ("F9", Buttons.Load)
         ];
@@ -686,7 +687,8 @@ try
                 game.Ammo == 0 && game.Projectiles.All(p => !(p.Rocket || p.Plasma || p.Bfg) || p.Exploded), game.Ammo);
             game = Load(prefix + "-unowned");
             Tick(game, selectButton);
-            Check(prefix + "-unowned", game.SelectedWeapon == Weapon.Pistol && game.Message.Contains("NOT OWNED", StringComparison.Ordinal), game.Message);
+            Check(prefix + "-unowned", game.SelectedWeapon == Weapon.Pistol && game.Message.Contains("NOT OWNED", StringComparison.Ordinal),
+                new { game.SelectedWeapon, game.Message });
             game = Load(prefix + "-combat"); Tick(game); Tick(game, Buttons.Fire, 350);
             Check(prefix + "-combat", game.Kills == 1, new { game.Kills, game.Ammo });
             game = Load(prefix + "-pickup"); Tick(game); Tick(game, Buttons.Forward, 20); Tick(game, Buttons.Restart);
@@ -720,6 +722,38 @@ try
             Check("chainsaw-map-carry", game.Map.Name == "E1M2" && game.HasChainsaw, new { game.Map.Name, game.SelectedWeapon });
             game = Load("chainsaw-death"); Tick(game, count: 800);
             Check("chainsaw-death", game.Health == 0, game.Health);
+        }
+        // Fist/Berserk melee uses short reach and classic random damage ranges, with no ammo cost.
+        {
+            Game game = Load("chainsaw-combat"); Tick(game);
+            Actor? enemy = game.Actors.SingleOrDefault(a => a.Enemy && !a.Removed);
+            if (enemy != null)
+            {
+                int before = enemy.Health;
+                Tick(game, Buttons.Fist);
+                Tick(game, Buttons.Fire);
+                int damage = before - enemy.Health;
+                Check("fist-normal-reach-damage",
+                    game.SelectedWeapon == Weapon.Fist && game.WeaponHasNoAmmo &&
+                    damage is >= 2 and <= 20,
+                    new { selected = game.SelectedWeapon, noAmmo = game.WeaponHasNoAmmo, damage });
+            }
+            else
+            {
+                Check("fist-normal-reach-damage", false, "chainsaw-combat fixture has no enemy");
+            }
+
+            Game berserk = Load("powerup-2023"); Tick(berserk);
+            Actor enemy2 = new(new Thing(new Vec(32, 0), 0, 3001, 7), "POSS", true, true, 20, 1000);
+            berserk.Actors.Add(enemy2);
+            Tick(berserk, Buttons.Fist);
+            int berserkBefore = enemy2.Health;
+            Tick(berserk, Buttons.Fire);
+            int berserkDamage = berserkBefore - enemy2.Health;
+            Check("fist-berserk-bonus-damage",
+                berserk.HasBerserk && berserk.SelectedWeapon == Weapon.Fist &&
+                berserkDamage is >= 20 and <= 200,
+                new { berserk = berserk.HasBerserk, selected = berserk.SelectedWeapon, berserkDamage });
         }
         foreach (string name in new[] { "last-baron", "two-barons", "knight", "mixed", "wrong-map", "no-tag" })
         {
