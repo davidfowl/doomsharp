@@ -22,8 +22,8 @@ trying another WAD.
 These links point to GitHub Pages and require a successful deployment. Both
 versions use the same bundled Freedoom WAD, support a local WAD (up to 64 MiB),
 and keep selected WADs on your device. Click the game to enable sound and mouse
-capture; see [controls](docs/PLAYING.md#controls). Mobile/touch controls and
-gamepads are not implemented.
+capture; see [controls](docs/PLAYING.md#controls). On-screen touch controls are
+available in the browser host. Gamepads are not implemented.
 
 ## Quick start
 

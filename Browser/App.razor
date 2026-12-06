@@ -21,7 +21,42 @@ The two versions share the C# game engine and bundled Freedoom assets.</p>
 </div>
 <p id="status" role="status">@status</p>
 <canvas id="game" width="640" height="400" tabindex="0" aria-label="DoomSharp game"></canvas>
-<p>Freedoom starts automatically without sound. Click the game to enable sound and capture the mouse. WASD moves, arrows turn,
+@if (touchControlsEnabled)
+{
+<div class="touch-controls" aria-label="Touch controls">
+    <button id="touch-turn-left" type="button" aria-label="Turn left"
+            @onpointerdown="() => SetTouch(Buttons.TurnLeft, true)"
+            @onpointerup="() => SetTouch(Buttons.TurnLeft, false)"
+            @onpointercancel="() => SetTouch(Buttons.TurnLeft, false)"
+            @onpointerleave="() => SetTouch(Buttons.TurnLeft, false)">Turn left</button>
+    <button id="touch-forward" type="button" aria-label="Forward"
+            @onpointerdown="() => SetTouch(Buttons.Forward, true)"
+            @onpointerup="() => SetTouch(Buttons.Forward, false)"
+            @onpointercancel="() => SetTouch(Buttons.Forward, false)"
+            @onpointerleave="() => SetTouch(Buttons.Forward, false)">Forward</button>
+    <button id="touch-turn-right" type="button" aria-label="Turn right"
+            @onpointerdown="() => SetTouch(Buttons.TurnRight, true)"
+            @onpointerup="() => SetTouch(Buttons.TurnRight, false)"
+            @onpointercancel="() => SetTouch(Buttons.TurnRight, false)"
+            @onpointerleave="() => SetTouch(Buttons.TurnRight, false)">Turn right</button>
+    <button id="touch-fire" type="button" aria-label="Fire"
+            @onpointerdown="() => SetTouch(Buttons.Fire, true)"
+            @onpointerup="() => SetTouch(Buttons.Fire, false)"
+            @onpointercancel="() => SetTouch(Buttons.Fire, false)"
+            @onpointerleave="() => SetTouch(Buttons.Fire, false)">Fire</button>
+    <button id="touch-back" type="button" aria-label="Back"
+            @onpointerdown="() => SetTouch(Buttons.Back, true)"
+            @onpointerup="() => SetTouch(Buttons.Back, false)"
+            @onpointercancel="() => SetTouch(Buttons.Back, false)"
+            @onpointerleave="() => SetTouch(Buttons.Back, false)">Back</button>
+    <button id="touch-use" type="button" aria-label="Use"
+            @onpointerdown="() => SetTouch(Buttons.Use, true)"
+            @onpointerup="() => SetTouch(Buttons.Use, false)"
+            @onpointercancel="() => SetTouch(Buttons.Use, false)"
+            @onpointerleave="() => SetTouch(Buttons.Use, false)">Use</button>
+</div>
+}
+<p>Freedoom starts automatically without sound. Click the game to enable sound and capture the mouse. Touch controls do not capture the mouse. WASD moves, arrows turn,
 Ctrl/click fires, E/Space uses, Shift runs, 1-7 selects weapons, Tab maps,
 R restarts, F1 opens the menu, F5/Save Game saves, F9/Load Game loads. Esc releases the pointer and pauses. Click to resume.</p>
 <p>Local WADs stay on your device (64 MiB limit). Map defaults to the first map.
@@ -44,6 +79,7 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
     Game? benchmarkGame;
     IJSObjectReference? host;
     DotNetObjectReference<App>? reference;
+    bool touchControlsEnabled;
     string status = "Loading Freedoom...", map = "";
     bool loading = true;
     bool muted { get; set; }
@@ -56,6 +92,8 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
         host = await JS.InvokeAsync<IJSObjectReference>("import", "./host.js");
         reference = DotNetObjectReference.Create(this);
         await host.InvokeVoidAsync("initialize", reference);
+        touchControlsEnabled = await host.InvokeAsync<bool>("touchControlsEnabled");
+        StateHasChanged();
         await LoadFreedoom();
         StateHasChanged();
     }
@@ -195,10 +233,8 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
                 input.MouseX += mouseX;
                 while (accumulator >= 1.0 / 35)
                 {
-                    HashSet<Buttons> changed = [];
-                    while (inputEvents.TryPeek(out var next) && changed.Add(next.Button))
+                    while (inputEvents.TryDequeue(out var next))
                     {
-                        inputEvents.Dequeue();
                         input.Set(next.Button, next.Down);
                     }
                     frameGame.Tick(input, 1.0 / 35);
@@ -246,6 +282,17 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
     {
         Buttons button = BrowserInput.FromCode(code);
         if (button != Buttons.None) inputEvents.Enqueue((button, down));
+    }
+
+    void SetTouch(Buttons button, bool down)
+    {
+        inputEvents.Enqueue((button, down));
+    }
+
+    [JSInvokable]
+    public int TouchState()
+    {
+        return (int)input.Held;
     }
 
     [JSInvokable]

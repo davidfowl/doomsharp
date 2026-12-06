@@ -93,8 +93,12 @@ game and clears held input; click to resume. **Mute** suppresses new sound effec
 and stops music; unchecking it resumes the current track.
 Wheel input over the active game does not scroll the page. Press Esc to pause
 and scroll normally; scrolling outside the game remains available during play.
-Mobile/touch controls and gamepads are not implemented. Music
-plays via a clean-room MUS/Standard-MIDI decoder and an approximate software
+The browser host shows bounded on-screen controls for forward, back,
+left-turn, right-turn, fire and use. Gamepads are not implemented.
+The owner-only rollout flag is `touchControls=davidfowl` in the URL or
+`doomsharp-feature-touch-controls=davidfowl` in local storage; the default
+viewport keeps the controls hidden.
+Music plays via a clean-room MUS/Standard-MIDI decoder and an approximate software
 synthesizer; see [PROGRESS.md](../PROGRESS.md).
 
 Publish a static site:
