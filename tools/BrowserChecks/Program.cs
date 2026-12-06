@@ -62,7 +62,7 @@ try
             configurable: true,
             value: () => window.fakeGamepads
         });
-        for (const name of ['keydown','keyup','blur','focus','pointerlockchange'])
+        for (const name of ['keydown','keyup','blur','focus','visibilitychange','pointerlockchange'])
             window.addEventListener(name, event => {
                 window.inputTrace.push({name,code:event.code,focus:document.activeElement?.id,
                     locked:document.pointerLockElement?.id,time:performance.now()});
@@ -450,6 +450,50 @@ try
         Check("pointer-look-turns-world", (await Pixels()).GetProperty("hash").GetUInt32() != moved.GetProperty("hash").GetUInt32());
     }
     else diagnostics.Add("Pointer lock unavailable in this browser session; mouse-look behavior is unverified.");
+    await page.Keyboard.DownAsync("w");
+    await page.WaitForTimeoutAsync(250);
+    await page.EvaluateAsync("window.dispatchEvent(new Event('blur'))");
+    await page.WaitForTimeoutAsync(300);
+    JsonElement blurPaused = await Pixels();
+    await page.Keyboard.UpAsync("w");
+    await page.WaitForTimeoutAsync(300);
+    JsonElement blurStill = await Pixels();
+    Check("blur-pauses-held-movement",
+        blurPaused.GetProperty("hash").GetUInt32() == blurStill.GetProperty("hash").GetUInt32());
+    Check("blur-releases-pointer",
+        await page.EvaluateAsync<bool>("document.pointerLockElement === null"));
+    await canvas.ClickAsync();
+    await page.WaitForTimeoutAsync(300);
+    JsonElement blurResetBefore = await Pixels();
+    await page.WaitForTimeoutAsync(400);
+    JsonElement blurResetAfter = await Pixels();
+    Check("blur-clears-held-input",
+        blurResetBefore.GetProperty("hash").GetUInt32() == blurResetAfter.GetProperty("hash").GetUInt32());
+    await page.Keyboard.DownAsync("w");
+    await page.WaitForTimeoutAsync(250);
+    await page.EvaluateAsync("""
+        () => {
+            Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+            document.dispatchEvent(new Event('visibilitychange'));
+        }
+        """);
+    await page.WaitForTimeoutAsync(300);
+    JsonElement hiddenPaused = await Pixels();
+    await page.Keyboard.UpAsync("w");
+    await page.WaitForTimeoutAsync(300);
+    JsonElement hiddenStill = await Pixels();
+    await page.EvaluateAsync("delete document.hidden");
+    Check("hidden-tab-pauses-held-movement",
+        hiddenPaused.GetProperty("hash").GetUInt32() == hiddenStill.GetProperty("hash").GetUInt32());
+    Check("hidden-tab-releases-pointer",
+        await page.EvaluateAsync<bool>("document.pointerLockElement === null"));
+    await canvas.ClickAsync();
+    await page.WaitForTimeoutAsync(300);
+    JsonElement hiddenResetBefore = await Pixels();
+    await page.WaitForTimeoutAsync(400);
+    JsonElement hiddenResetAfter = await Pixels();
+    Check("hidden-tab-clears-held-input",
+        hiddenResetBefore.GetProperty("hash").GetUInt32() == hiddenResetAfter.GetProperty("hash").GetUInt32());
     await page.Keyboard.PressAsync("Escape");
     await page.WaitForTimeoutAsync(300);
     JsonElement paused = await Pixels();
