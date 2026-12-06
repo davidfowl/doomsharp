@@ -49,6 +49,7 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
     IJSObjectReference? host;
     DotNetObjectReference<App>? reference;
     bool gamepadControlsEnabled;
+    Buttons keyboardHeld;
     Buttons gamepadHeld;
     string gamepadStatus = "Gamepad disconnected";
     string status = "Loading Freedoom...", map = "";
@@ -211,12 +212,11 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
             {
                 if (gamepadControlsEnabled)
                 {
-                    input.Set(gamepadHeld, false);
                     gamepadHeld = gamepadConnected ?
                         BrowserInput.FromGamepad(gamepadHorizontal, gamepadVertical, gamepadButtons) :
                         Buttons.None;
-                    input.Set(gamepadHeld, true);
                 }
+                input.Held = keyboardHeld | gamepadHeld;
                 if (previous >= 0) accumulator += Math.Clamp((milliseconds - previous) / 1000, 0, .25);
                 input.MouseX += mouseX;
                 while (accumulator >= 1.0 / 35)
@@ -225,7 +225,9 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
                     while (inputEvents.TryPeek(out var next) && changed.Add(next.Button))
                     {
                         inputEvents.Dequeue();
-                        input.Set(next.Button, next.Down);
+                        if (next.Down) keyboardHeld |= next.Button;
+                        else keyboardHeld &= ~next.Button;
+                        input.Held = keyboardHeld | gamepadHeld;
                     }
                     frameGame.Tick(input, 1.0 / 35);
                     accumulator -= 1.0 / 35;
@@ -285,6 +287,7 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
     public void ResetInput()
     {
         input.Held = Buttons.None;
+        keyboardHeld = Buttons.None;
         gamepadHeld = Buttons.None;
         inputEvents.Clear();
         input.MouseX = 0;

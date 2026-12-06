@@ -326,6 +326,34 @@ try
     await Hold("Control", 400);
     Check("Freedoom-WebAudio-after-click", await page.EvaluateAsync<int>("window.soundStarts") > 0,
         await page.EvaluateAsync<JsonElement>("({states:window.audioContexts.map(a=>a.state),status:document.querySelector('#status').textContent})"));
+    await page.EvaluateAsync("""
+        () => {
+            window.fakeGamepads = [{
+                connected: true,
+                axes: [-1, -1, 0, 0],
+                buttons: Array.from({ length: 6 }, (_, index) =>
+                    ({ pressed: index === 0 }))
+            }];
+        }
+        """);
+    await page.WaitForFunctionAsync("() => document.querySelector('#gamepad-status')?.textContent === 'Gamepad connected'");
+    string connectedGamepadStatus = await page.Locator("#gamepad-status").TextContentAsync() ?? "";
+    JsonElement beforeGamepad = await Pixels();
+    await page.WaitForTimeoutAsync(500);
+    JsonElement afterGamepad = await Pixels();
+    string gamepadHud = await Hud(355, 0xffdb8a);
+    bool gamepadMoved = afterGamepad.GetProperty("hash").GetUInt32() != beforeGamepad.GetProperty("hash").GetUInt32();
+    Check("gamepad-connected-polling",
+        connectedGamepadStatus == "Gamepad connected" && gamepadMoved
+            && gamepadHud.Contains("PISTOL", StringComparison.Ordinal)
+            && !gamepadHud.Contains("AMMO 50 ", StringComparison.Ordinal),
+        new { status = connectedGamepadStatus, moved = gamepadMoved, hud = gamepadHud });
+    await page.Locator("#gamepad-status").ScreenshotAsync(new()
+    {
+        Path = Path.Combine(output, "gamepad-status-connected.png")
+    });
+    await page.EvaluateAsync("() => { window.fakeGamepads = []; }");
+    await page.WaitForFunctionAsync("() => document.querySelector('#gamepad-status')?.textContent === 'Gamepad disconnected'");
     await page.Keyboard.PressAsync("Escape");
     await page.Locator("input[type=file]").SetInputFilesAsync(Path.Combine(fixtures, "portal-equal.wad"));
     await WaitForLoad();
