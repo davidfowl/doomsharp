@@ -14,7 +14,10 @@ Radiation Suit stops most floor-damage; Partial Invisibility makes monsters miss
 more often; the Visor renders at full brightness; and the Computer Area Map
 reveals the whole automap instead of only the sectors you have visited (the
 automap is fog-of-war without it). Berserk state is preserved when loading a
-save. Other powerups reset on level changes and are not stored in savegames.
+save and, while active, multiplies the fist punch damage range from the
+normal 2-20 by 10 to 20-200. This is bounded engine behavior, not a claim
+of exact original-game melee damage or campaign parity. Other powerups reset
+on level changes and are not stored in savegames.
 Loading a save also resets explored automap sectors and legacy saves without
 Berserk state load with Berserk inactive. See
 [PROGRESS.md](../PROGRESS.md) for exact scope and limits.
