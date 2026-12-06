@@ -374,10 +374,33 @@ public sealed class Map
         Vec d = to - from, e = b - a;
         double cross = Vec.Cross(d, e);
         t = 0;
-        if (Math.Abs(cross) < 1e-9) return false;
-        t = Vec.Cross(a - from, e) / cross;
-        double u = Vec.Cross(a - from, d) / cross;
-        return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+        if (Math.Abs(cross) >= 1e-9)
+        {
+            t = Vec.Cross(a - from, e) / cross;
+            double u = Vec.Cross(a - from, d) / cross;
+            return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+        }
+
+        if (Math.Abs(Vec.Cross(a - from, e)) >= 1e-9) return false;
+        double dd = Vec.Dot(d, d);
+        if (dd < 1e-18)
+        {
+            double ee = Vec.Dot(e, e);
+            if (ee < 1e-18) return from == a;
+            double u = Vec.Dot(from - a, e) / ee;
+            return u >= 0 && u <= 1;
+        }
+
+        double aT = Vec.Dot(a - from, d) / dd;
+        double bT = Vec.Dot(b - from, d) / dd;
+        t = Math.Max(0, Math.Min(aT, bT));
+        double endT = Math.Min(1, Math.Max(aT, bT));
+        if (t > endT)
+        {
+            t = 0;
+            return false;
+        }
+        return true;
     }
 
     public static double CircleImpact(Vec from, Vec to, Vec center, double radius)

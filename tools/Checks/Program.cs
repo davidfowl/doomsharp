@@ -221,6 +221,21 @@ try
             Check($"browser-key-{(code == "" ? "empty" : code)}", actual == Buttons.None,
                 new { code, actual, expected = Buttons.None });
         }
+        bool crossingResult = Map.Intersects(new(0, 0), new(2, 2), new(0, 2), new(2, 0), out double crossingT);
+        Check("map-intersects-crossing", crossingResult && crossingT is >= .499999 and <= .500001,
+            new { crossingResult, crossingT, expected = true, expectedT = .5 });
+        bool endpoint = Map.Intersects(new(0, 0), new(1, 0), new(1, 0), new(2, 0), out double endpointT);
+        Check("map-intersects-shared-endpoint", endpoint && endpointT == 1,
+            new { endpoint, endpointT, expected = true, expectedT = 1 });
+        bool parallel = Map.Intersects(new(0, 0), new(1, 0), new(0, 1), new(1, 1), out double parallelT);
+        Check("map-intersects-parallel-rejected", !parallel && parallelT == 0,
+            new { parallel, parallelT, expected = false, expectedT = 0 });
+        bool disjoint = Map.Intersects(new(0, 0), new(1, 0), new(2, 0), new(3, 0), out double disjointT);
+        Check("map-intersects-disjoint-rejected", !disjoint && disjointT == 0,
+            new { disjoint, disjointT, expected = false, expectedT = 0 });
+        bool collinearOverlap = Map.Intersects(new(0, 0), new(2, 0), new(1, 0), new(3, 0), out double collinearOverlapT);
+        Check("map-intersects-collinear-overlap", collinearOverlap && collinearOverlapT is >= .499999 and <= .500001,
+            new { collinearOverlap, collinearOverlapT, expected = true, expectedT = .5 });
         (string Name, bool Valid)[] mapNames =
         [
             ("E1M1", true), ("E4M9", true),
