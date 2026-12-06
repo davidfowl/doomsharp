@@ -25,7 +25,42 @@ The two versions share the C# game engine and bundled Freedoom assets.</p>
 {
 <p id="gamepad-status">@gamepadStatus</p>
 }
-<p>Freedoom starts automatically without sound. Click the game to enable sound and capture the mouse. WASD moves, arrows turn,
+@if (touchControlsEnabled)
+{
+<div class="touch-controls" aria-label="Touch controls">
+    <button id="touch-turn-left" type="button" aria-label="Turn left"
+            @onpointerdown="() => SetTouch(Buttons.TurnLeft, true)"
+            @onpointerup="() => SetTouch(Buttons.TurnLeft, false)"
+            @onpointercancel="() => SetTouch(Buttons.TurnLeft, false)"
+            @onpointerleave="() => SetTouch(Buttons.TurnLeft, false)">Turn left</button>
+    <button id="touch-forward" type="button" aria-label="Forward"
+            @onpointerdown="() => SetTouch(Buttons.Forward, true)"
+            @onpointerup="() => SetTouch(Buttons.Forward, false)"
+            @onpointercancel="() => SetTouch(Buttons.Forward, false)"
+            @onpointerleave="() => SetTouch(Buttons.Forward, false)">Forward</button>
+    <button id="touch-turn-right" type="button" aria-label="Turn right"
+            @onpointerdown="() => SetTouch(Buttons.TurnRight, true)"
+            @onpointerup="() => SetTouch(Buttons.TurnRight, false)"
+            @onpointercancel="() => SetTouch(Buttons.TurnRight, false)"
+            @onpointerleave="() => SetTouch(Buttons.TurnRight, false)">Turn right</button>
+    <button id="touch-fire" type="button" aria-label="Fire"
+            @onpointerdown="() => SetTouch(Buttons.Fire, true)"
+            @onpointerup="() => SetTouch(Buttons.Fire, false)"
+            @onpointercancel="() => SetTouch(Buttons.Fire, false)"
+            @onpointerleave="() => SetTouch(Buttons.Fire, false)">Fire</button>
+    <button id="touch-back" type="button" aria-label="Back"
+            @onpointerdown="() => SetTouch(Buttons.Back, true)"
+            @onpointerup="() => SetTouch(Buttons.Back, false)"
+            @onpointercancel="() => SetTouch(Buttons.Back, false)"
+            @onpointerleave="() => SetTouch(Buttons.Back, false)">Back</button>
+    <button id="touch-use" type="button" aria-label="Use"
+            @onpointerdown="() => SetTouch(Buttons.Use, true)"
+            @onpointerup="() => SetTouch(Buttons.Use, false)"
+            @onpointercancel="() => SetTouch(Buttons.Use, false)"
+            @onpointerleave="() => SetTouch(Buttons.Use, false)">Use</button>
+</div>
+}
+<p>Freedoom starts automatically without sound. Click the game to enable sound and capture the mouse. Touch controls do not capture the mouse. WASD moves, arrows turn,
 Ctrl/click fires, E/Space uses, Shift runs, 1-7 selects weapons, Tab maps,
 R restarts, F1 opens the menu, F5/Save Game saves, F9/Load Game loads. Esc releases the pointer and pauses. Click to resume.</p>
 <p>Local WADs stay on your device (64 MiB limit). Map defaults to the first map.
@@ -37,7 +72,7 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
     readonly Renderer renderer = new();
     readonly Renderer benchmarkRenderer = new();
     readonly Input input = new();
-    readonly Queue<(Buttons Button, bool Down)> inputEvents = new();
+    readonly Queue<(Buttons Button, bool Down, InputSource Source)> inputEvents = new();
     readonly byte[] rgba = new byte[640 * 400 * 4];
     readonly List<byte[]> sounds = [];
     readonly Dictionary<string, byte[]?> soundCache = new(StringComparer.Ordinal);
@@ -52,6 +87,8 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
     Buttons keyboardHeld;
     Buttons gamepadHeld;
     string gamepadStatus = "Gamepad disconnected";
+    bool touchControlsEnabled;
+    Buttons touchHeld;
     string status = "Loading Freedoom...", map = "";
     bool loading = true;
     bool muted { get; set; }
@@ -65,6 +102,8 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
         reference = DotNetObjectReference.Create(this);
         await host.InvokeVoidAsync("initialize", reference);
         gamepadControlsEnabled = await host.InvokeAsync<bool>("gamepadControlsEnabled");
+        touchControlsEnabled = await host.InvokeAsync<bool>("touchControlsEnabled");
+        StateHasChanged();
         await LoadFreedoom();
         StateHasChanged();
     }
@@ -143,8 +182,8 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
 
     string? LoadFromStorage() => JS is IJSInProcessRuntime sync ? sync.Invoke<string?>("loadGame") : null;
 
-    void TriggerSave() { inputEvents.Enqueue((Buttons.Save, true)); inputEvents.Enqueue((Buttons.Save, false)); }
-    void TriggerLoad() { inputEvents.Enqueue((Buttons.Load, true)); inputEvents.Enqueue((Buttons.Load, false)); }
+    void TriggerSave() { inputEvents.Enqueue((Buttons.Save, true, InputSource.Keyboard)); inputEvents.Enqueue((Buttons.Save, false, InputSource.Keyboard)); }
+    void TriggerLoad() { inputEvents.Enqueue((Buttons.Load, true, InputSource.Keyboard)); inputEvents.Enqueue((Buttons.Load, false, InputSource.Keyboard)); }
 
     async Task RunBenchmark()
     {
@@ -216,18 +255,24 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
                         BrowserInput.FromGamepad(gamepadHorizontal, gamepadVertical, gamepadButtons) :
                         Buttons.None;
                 }
-                input.Held = keyboardHeld | gamepadHeld;
+                input.Held = keyboardHeld | gamepadHeld | touchHeld;
                 if (previous >= 0) accumulator += Math.Clamp((milliseconds - previous) / 1000, 0, .25);
                 input.MouseX += mouseX;
                 while (accumulator >= 1.0 / 35)
                 {
-                    HashSet<Buttons> changed = [];
-                    while (inputEvents.TryPeek(out var next) && changed.Add(next.Button))
+                    while (inputEvents.TryDequeue(out var next))
                     {
-                        inputEvents.Dequeue();
-                        if (next.Down) keyboardHeld |= next.Button;
-                        else keyboardHeld &= ~next.Button;
-                        input.Held = keyboardHeld | gamepadHeld;
+                        if (next.Source == InputSource.Keyboard)
+                        {
+                            if (next.Down) keyboardHeld |= next.Button;
+                            else keyboardHeld &= ~next.Button;
+                        }
+                        else
+                        {
+                            if (next.Down) touchHeld |= next.Button;
+                            else touchHeld &= ~next.Button;
+                        }
+                        input.Held = keyboardHeld | gamepadHeld | touchHeld;
                     }
                     frameGame.Tick(input, 1.0 / 35);
                     accumulator -= 1.0 / 35;
@@ -273,7 +318,18 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
     public void Key(string code, bool down)
     {
         Buttons button = BrowserInput.FromCode(code);
-        if (button != Buttons.None) inputEvents.Enqueue((button, down));
+        if (button != Buttons.None) inputEvents.Enqueue((button, down, InputSource.Keyboard));
+    }
+
+    void SetTouch(Buttons button, bool down)
+    {
+        inputEvents.Enqueue((button, down, InputSource.Touch));
+    }
+
+    [JSInvokable]
+    public int TouchState()
+    {
+        return (int)input.Held;
     }
 
     [JSInvokable]
@@ -289,10 +345,17 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
         input.Held = Buttons.None;
         keyboardHeld = Buttons.None;
         gamepadHeld = Buttons.None;
+        touchHeld = Buttons.None;
         inputEvents.Clear();
         input.MouseX = 0;
         previous = -1;
         accumulator = 0;
+    }
+
+    enum InputSource
+    {
+        Keyboard,
+        Touch
     }
 
     public async ValueTask DisposeAsync()

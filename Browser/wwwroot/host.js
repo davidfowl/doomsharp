@@ -229,6 +229,17 @@ function readGamepad() {
     };
 }
 
+export function touchControlsEnabled() {
+    const ownerScope = "davidfowl";
+    const queryEnabled = new URLSearchParams(location.search).get("touchControls") === ownerScope;
+    const storedEnabled = localStorage.getItem("doomsharp-feature-touch-controls") === ownerScope;
+    return queryEnabled || storedEnabled;
+}
+
+export async function touchState() {
+    if (!dotnet) return 0;
+    return await dotnet.invokeMethodAsync("TouchState");
+}
 
 const saveKey = "doomsharp-save";
 
