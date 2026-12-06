@@ -233,6 +233,16 @@ try
         foreach ((string name, bool valid) in mapNames)
             Check($"wad-is-map-{name}", Wad.IsMap(name) == valid,
                 new { name, valid, actual = Wad.IsMap(name) });
+        (string Name, string Lump)[] musicNames =
+        [
+            ("E1M1", "D_E1M1"),
+            ("MAP01", "D_RUNNIN"),
+            ("MAP32", "D_ULTIMA"),
+            ("CUSTOM", "D_CUSTOM")
+        ];
+        foreach ((string name, string lump) in musicNames)
+            Check($"music-lump-name-{name}", Game.MusicLumpName(name) == lump,
+                new { name, lump, actual = Game.MusicLumpName(name) });
         static string[] Textures(Side side) => [side.Upper, side.Lower, side.Middle];
         static bool RepeatSwitch(int special) => special is 60 or 62 or 69 or 123 or 63 or 99 or 134 or 136;
         foreach (string file in Directory.GetFiles(fixtures, "switch-*.wad").Order(StringComparer.Ordinal))
