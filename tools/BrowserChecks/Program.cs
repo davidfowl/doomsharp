@@ -57,6 +57,11 @@ try
         window.soundStarts = 0;
         window.audioContexts = [];
         window.inputTrace = [];
+        window.fakeGamepads = [];
+        Object.defineProperty(navigator, "getGamepads", {
+            configurable: true,
+            value: () => window.fakeGamepads
+        });
         for (const name of ['keydown','keyup','blur','focus','pointerlockchange'])
             window.addEventListener(name, event => {
                 window.inputTrace.push({name,code:event.code,focus:document.activeElement?.id,
@@ -83,10 +88,28 @@ try
         };
         """);
     IResponse bundledWad = await page.RunAndWaitForResponseAsync(
-        () => page.GotoAsync(new Uri(baseUri, "?touchControls=davidfowl").AbsoluteUri),
+        () => page.GotoAsync(new Uri(baseUri, "?touchControls=davidfowl&gamepadControls=davidfowl").AbsoluteUri),
         response => response.Url == new Uri(baseUri, "assets/freedoom/freedoom1.wad").AbsoluteUri);
     await page.GetByRole(AriaRole.Button, new() { Name = "Restart Freedoom", Exact = true }).WaitForAsync();
     ILocator canvas = page.Locator("#game");
+    Check("gamepad-dead-zone-filtering",
+        BrowserInput.FromGamepad(0.1, -0.1, 0) == Buttons.None);
+    Check("gamepad-axis-mapping",
+        BrowserInput.FromGamepad(-0.8, -0.8, 0) == (Buttons.Forward | Buttons.TurnLeft));
+    Check("gamepad-face-button-mapping",
+        BrowserInput.FromGamepad(0, 0, (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3))
+            == (Buttons.Fire | Buttons.Use | Buttons.Run | Buttons.Pistol));
+    Check("gamepad-weapon-selection-mapping",
+        BrowserInput.FromGamepad(0, 0, (1 << 4) | (1 << 5))
+            == (Buttons.Shotgun | Buttons.Chaingun));
+    await page.EvaluateAsync("() => { window.fakeGamepads = []; }");
+    await page.WaitForTimeoutAsync(250);
+    string gamepadStatus = await page.Locator("#gamepad-status").TextContentAsync() ?? "";
+    Check("gamepad-connected-disconnected-state", gamepadStatus == "Gamepad disconnected", gamepadStatus);
+    await page.Locator("#gamepad-status").ScreenshotAsync(new()
+    {
+        Path = Path.Combine(output, "gamepad-status-disconnected.png")
+    });
     // A fixed sleep here raced with the browser's main thread staying busy servicing the
     // WASM autoplay render loop (this runs before the game is paused), which could leave
     // the scroll unprocessed by the time the assertion ran under Firefox on loaded CI
@@ -363,6 +386,34 @@ try
     await Hold("Control", 400);
     Check("Freedoom-WebAudio-after-click", await page.EvaluateAsync<int>("window.soundStarts") > 0,
         await page.EvaluateAsync<JsonElement>("({states:window.audioContexts.map(a=>a.state),status:document.querySelector('#status').textContent})"));
+    await page.EvaluateAsync("""
+        () => {
+            window.fakeGamepads = [{
+                connected: true,
+                axes: [-1, -1, 0, 0],
+                buttons: Array.from({ length: 6 }, (_, index) =>
+                    ({ pressed: index === 0 }))
+            }];
+        }
+        """);
+    await page.WaitForFunctionAsync("() => document.querySelector('#gamepad-status')?.textContent === 'Gamepad connected'");
+    string connectedGamepadStatus = await page.Locator("#gamepad-status").TextContentAsync() ?? "";
+    JsonElement beforeGamepad = await Pixels();
+    await page.WaitForTimeoutAsync(500);
+    JsonElement afterGamepad = await Pixels();
+    string gamepadHud = await Hud(355, 0xffdb8a);
+    bool gamepadMoved = afterGamepad.GetProperty("hash").GetUInt32() != beforeGamepad.GetProperty("hash").GetUInt32();
+    Check("gamepad-connected-polling",
+        connectedGamepadStatus == "Gamepad connected" && gamepadMoved
+            && gamepadHud.Contains("PISTOL", StringComparison.Ordinal)
+            && !gamepadHud.Contains("AMMO 50 ", StringComparison.Ordinal),
+        new { status = connectedGamepadStatus, moved = gamepadMoved, hud = gamepadHud });
+    await page.Locator("#gamepad-status").ScreenshotAsync(new()
+    {
+        Path = Path.Combine(output, "gamepad-status-connected.png")
+    });
+    await page.EvaluateAsync("() => { window.fakeGamepads = []; }");
+    await page.WaitForFunctionAsync("() => document.querySelector('#gamepad-status')?.textContent === 'Gamepad disconnected'");
     await page.Keyboard.PressAsync("Escape");
     await page.Locator("input[type=file]").SetInputFilesAsync(Path.Combine(fixtures, "portal-equal.wad"));
     await WaitForLoad();

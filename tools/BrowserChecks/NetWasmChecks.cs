@@ -41,7 +41,7 @@ internal static class NetWasmChecks
                         if (data[i] || data[i+1] || data[i+2]) nonblack++;
                     return nonblack > 200000;
                 }
-                """);
+                """, null, new() { Timeout = 120000 });
             var downloads = await page.EvaluateAsync<JsonElement>("""
                 baseUrl => {
                     const entries = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]

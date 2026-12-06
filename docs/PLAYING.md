@@ -94,11 +94,13 @@ and stops music; unchecking it resumes the current track.
 Wheel input over the active game does not scroll the page. Press Esc to pause
 and scroll normally; scrolling outside the game remains available during play.
 The browser host shows bounded on-screen controls for forward, back,
-left-turn, right-turn, fire and use. Gamepads are not implemented.
-The owner-only rollout flag is `touchControls=davidfowl` in the URL or
+left-turn, right-turn, fire and use behind `touchControls=davidfowl` in the URL or
 `doomsharp-feature-touch-controls=davidfowl` in local storage; the default
-viewport keeps the controls hidden.
-Music plays via a clean-room MUS/Standard-MIDI decoder and an approximate software
+viewport keeps the controls hidden. Standard gamepads are available behind
+`gamepadControls=davidfowl` in the URL or
+`doomsharp-feature-gamepad-controls=davidfowl` in local storage; the default
+viewport keeps gamepad polling disabled. Music plays via a clean-room
+MUS/Standard-MIDI decoder and an approximate software
 synthesizer; see [PROGRESS.md](../PROGRESS.md).
 
 Publish a static site:

@@ -12,6 +12,8 @@ public static partial class PageExports
     static readonly Queue<byte[]> Sounds = new();
     static readonly Dictionary<string, byte[]?> SoundCache = new(StringComparer.Ordinal);
     static readonly Dictionary<string, byte[]?> MusicCache = new(StringComparer.Ordinal);
+    static Buttons keyboardHeld;
+    static Buttons gamepadHeld;
     static Game? game;
     static Game? benchmarkGame;
     static double previous = -1, accumulator;
@@ -71,12 +73,17 @@ public static partial class PageExports
     }
 
     [JSExport("frame")]
-    public static byte[] Frame(double milliseconds, double mouseX, bool active)
+    public static byte[] Frame(double milliseconds, double mouseX, bool active,
+        bool gamepadConnected, double gamepadHorizontal, double gamepadVertical, int gamepadButtons)
     {
         Game? frameGame = game;
         if (frameGame == null) return Rgba;
         if (active)
         {
+            gamepadHeld = gamepadConnected ?
+                BrowserInput.FromGamepad(gamepadHorizontal, gamepadVertical, gamepadButtons) :
+                Buttons.None;
+            Input.Held = keyboardHeld | gamepadHeld;
             if (previous >= 0) accumulator += Math.Clamp((milliseconds - previous) / 1000, 0, .25);
             Input.MouseX += mouseX;
             while (accumulator >= 1.0 / 35)
@@ -85,7 +92,9 @@ public static partial class PageExports
                 while (Events.TryPeek(out var next) && changed.Add(next.Button))
                 {
                     Events.Dequeue();
-                    Input.Set(next.Button, next.Down);
+                    if (next.Down) keyboardHeld |= next.Button;
+                    else keyboardHeld &= ~next.Button;
+                    Input.Held = keyboardHeld | gamepadHeld;
                 }
                 frameGame.Tick(Input, 1.0 / 35);
                 accumulator -= 1.0 / 35;
@@ -149,6 +158,8 @@ public static partial class PageExports
     public static void ResetInput()
     {
         Input.Held = Buttons.None;
+        keyboardHeld = Buttons.None;
+        gamepadHeld = Buttons.None;
         Events.Clear();
         Input.MouseX = 0;
         previous = -1;

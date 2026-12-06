@@ -123,7 +123,9 @@ async function frame(time, generation) {
     try {
         const delta = mouseX;
         mouseX = 0;
-        const pixels = await dotnet.invokeMethodAsync("Frame", time, delta, active);
+        const gamepad = gamepadControlsEnabled() ? readGamepad() : { connected: false, x: 0, y: 0, buttons: 0 };
+        const pixels = await dotnet.invokeMethodAsync("Frame", time, delta, active,
+            gamepad.connected, gamepad.x, gamepad.y, gamepad.buttons);
         if (stopped || generation !== frameGeneration) return;
         context.putImageData(new ImageData(new Uint8ClampedArray(pixels), 640, 400), 0, 0);
         if (!stopped && generation === frameGeneration) scheduleFrame();
@@ -203,6 +205,28 @@ export async function benchmark(reference, frames) {
     const start = performance.now();
     const checksum = await reference.invokeMethodAsync("Benchmark", frames);
     return [performance.now() - start, checksum];
+}
+
+export function gamepadControlsEnabled() {
+    const ownerScope = "davidfowl";
+    const queryEnabled = new URLSearchParams(location.search).get("gamepadControls") === ownerScope;
+    const storedEnabled = localStorage.getItem("doomsharp-feature-gamepad-controls") === ownerScope;
+    return queryEnabled || storedEnabled;
+}
+
+function readGamepad() {
+    if (!navigator.getGamepads) return { connected: false, x: 0, y: 0, buttons: 0 };
+    const gamepad = Array.from(navigator.getGamepads()).find(item => item?.connected);
+    if (!gamepad) return { connected: false, x: 0, y: 0, buttons: 0 };
+    let buttons = 0;
+    for (let i = 0; i < gamepad.buttons.length; i++)
+        if (gamepad.buttons[i]?.pressed) buttons |= 1 << i;
+    return {
+        connected: true,
+        x: gamepad.axes[0] ?? 0,
+        y: gamepad.axes[1] ?? 0,
+        buttons
+    };
 }
 
 export function touchControlsEnabled() {

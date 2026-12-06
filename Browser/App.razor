@@ -21,6 +21,10 @@ The two versions share the C# game engine and bundled Freedoom assets.</p>
 </div>
 <p id="status" role="status">@status</p>
 <canvas id="game" width="640" height="400" tabindex="0" aria-label="DoomSharp game"></canvas>
+@if (gamepadControlsEnabled)
+{
+<p id="gamepad-status">@gamepadStatus</p>
+}
 @if (touchControlsEnabled)
 {
 <div class="touch-controls" aria-label="Touch controls">
@@ -68,7 +72,7 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
     readonly Renderer renderer = new();
     readonly Renderer benchmarkRenderer = new();
     readonly Input input = new();
-    readonly Queue<(Buttons Button, bool Down)> inputEvents = new();
+    readonly Queue<(Buttons Button, bool Down, InputSource Source)> inputEvents = new();
     readonly byte[] rgba = new byte[640 * 400 * 4];
     readonly List<byte[]> sounds = [];
     readonly Dictionary<string, byte[]?> soundCache = new(StringComparer.Ordinal);
@@ -79,7 +83,12 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
     Game? benchmarkGame;
     IJSObjectReference? host;
     DotNetObjectReference<App>? reference;
+    bool gamepadControlsEnabled;
+    Buttons keyboardHeld;
+    Buttons gamepadHeld;
+    string gamepadStatus = "Gamepad disconnected";
     bool touchControlsEnabled;
+    Buttons touchHeld;
     string status = "Loading Freedoom...", map = "";
     bool loading = true;
     bool muted { get; set; }
@@ -92,6 +101,7 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
         host = await JS.InvokeAsync<IJSObjectReference>("import", "./host.js");
         reference = DotNetObjectReference.Create(this);
         await host.InvokeVoidAsync("initialize", reference);
+        gamepadControlsEnabled = await host.InvokeAsync<bool>("gamepadControlsEnabled");
         touchControlsEnabled = await host.InvokeAsync<bool>("touchControlsEnabled");
         StateHasChanged();
         await LoadFreedoom();
@@ -172,8 +182,8 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
 
     string? LoadFromStorage() => JS is IJSInProcessRuntime sync ? sync.Invoke<string?>("loadGame") : null;
 
-    void TriggerSave() { inputEvents.Enqueue((Buttons.Save, true)); inputEvents.Enqueue((Buttons.Save, false)); }
-    void TriggerLoad() { inputEvents.Enqueue((Buttons.Load, true)); inputEvents.Enqueue((Buttons.Load, false)); }
+    void TriggerSave() { inputEvents.Enqueue((Buttons.Save, true, InputSource.Keyboard)); inputEvents.Enqueue((Buttons.Save, false, InputSource.Keyboard)); }
+    void TriggerLoad() { inputEvents.Enqueue((Buttons.Load, true, InputSource.Keyboard)); inputEvents.Enqueue((Buttons.Load, false, InputSource.Keyboard)); }
 
     async Task RunBenchmark()
     {
@@ -222,20 +232,47 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
     }
 
     [JSInvokable]
-    public async Task<byte[]> Frame(double milliseconds, double mouseX, bool active)
+    public async Task<byte[]> Frame(double milliseconds, double mouseX, bool active,
+        bool gamepadConnected, double gamepadHorizontal, double gamepadVertical, int gamepadButtons)
     {
         Game? frameGame = game;
         if (frameGame != null)
         {
+            if (gamepadControlsEnabled)
+            {
+                string nextGamepadStatus = gamepadConnected ? "Gamepad connected" : "Gamepad disconnected";
+                if (gamepadStatus != nextGamepadStatus)
+                {
+                    gamepadStatus = nextGamepadStatus;
+                    StateHasChanged();
+                }
+            }
             if (active)
             {
+                if (gamepadControlsEnabled)
+                {
+                    gamepadHeld = gamepadConnected ?
+                        BrowserInput.FromGamepad(gamepadHorizontal, gamepadVertical, gamepadButtons) :
+                        Buttons.None;
+                }
+                input.Held = keyboardHeld | gamepadHeld | touchHeld;
                 if (previous >= 0) accumulator += Math.Clamp((milliseconds - previous) / 1000, 0, .25);
                 input.MouseX += mouseX;
                 while (accumulator >= 1.0 / 35)
                 {
                     while (inputEvents.TryDequeue(out var next))
                     {
-                        input.Set(next.Button, next.Down);
+                        if (next.Source == InputSource.Keyboard)
+                        {
+                            if (next.Down) keyboardHeld |= next.Button;
+                            else keyboardHeld &= ~next.Button;
+                        }
+                        else
+                        {
+                            if (next.Down) touchHeld |= next.Button;
+                            else touchHeld &= ~next.Button;
+                        }
+                        input.Held = keyboardHeld | gamepadHeld | touchHeld;
                     }
                     frameGame.Tick(input, 1.0 / 35);
                     accumulator -= 1.0 / 35;
@@ -281,12 +318,12 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
     public void Key(string code, bool down)
     {
         Buttons button = BrowserInput.FromCode(code);
-        if (button != Buttons.None) inputEvents.Enqueue((button, down));
+        if (button != Buttons.None) inputEvents.Enqueue((button, down, InputSource.Keyboard));
     }
 
     void SetTouch(Buttons button, bool down)
     {
-        inputEvents.Enqueue((button, down));
+        inputEvents.Enqueue((button, down, InputSource.Touch));
     }
 
     [JSInvokable]
@@ -306,10 +343,19 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
     public void ResetInput()
     {
         input.Held = Buttons.None;
+        keyboardHeld = Buttons.None;
+        gamepadHeld = Buttons.None;
+        touchHeld = Buttons.None;
         inputEvents.Clear();
         input.MouseX = 0;
         previous = -1;
         accumulator = 0;
+    }
+
+    enum InputSource
+    {
+        Keyboard,
+        Touch
     }
 
     public async ValueTask DisposeAsync()
