@@ -181,31 +181,46 @@ try
         }
         Check("font-glyph-unmapped", Font.Glyph('?') == new string('.', 35), Font.Glyph('?'));
 
-        (string Code, Buttons Expected)[] browserKeys =
+        (Buttons Expected, string[] Codes)[] browserKeyGroups =
         [
-            ("KeyW", Buttons.Forward), ("ArrowUp", Buttons.Forward),
-            ("KeyS", Buttons.Back), ("ArrowDown", Buttons.Back),
-            ("KeyA", Buttons.Left), ("KeyD", Buttons.Right),
-            ("ArrowLeft", Buttons.TurnLeft), ("ArrowRight", Buttons.TurnRight),
-            ("KeyE", Buttons.Use), ("Space", Buttons.Use),
-            ("ShiftLeft", Buttons.Run), ("ShiftRight", Buttons.Run),
-            ("ControlLeft", Buttons.Fire), ("ControlRight", Buttons.Fire), ("Mouse0", Buttons.Fire),
-            ("Digit1", Buttons.Fist), ("Digit2", Buttons.Pistol), ("Digit3", Buttons.Shotgun),
-            ("Digit4", Buttons.Chainsaw), ("Digit5", Buttons.Chaingun),
-            ("Digit6", Buttons.RocketLauncher), ("Digit7", Buttons.PlasmaRifle),
-            ("Digit8", Buttons.BFG9000),
-            ("Tab", Buttons.Map), ("KeyR", Buttons.Restart), ("F1", Buttons.Menu),
-            ("F5", Buttons.Save), ("F9", Buttons.Load)
+            (Buttons.Forward, ["KeyW", "ArrowUp"]),
+            (Buttons.Back, ["KeyS", "ArrowDown"]),
+            (Buttons.Left, ["KeyA"]),
+            (Buttons.Right, ["KeyD"]),
+            (Buttons.TurnLeft, ["ArrowLeft"]),
+            (Buttons.TurnRight, ["ArrowRight"]),
+            (Buttons.Use, ["KeyE", "Space"]),
+            (Buttons.Run, ["ShiftLeft", "ShiftRight"]),
+            (Buttons.Fire, ["ControlLeft", "ControlRight", "Mouse0"]),
+            (Buttons.Fist, ["Digit1"]),
+            (Buttons.Pistol, ["Digit2"]),
+            (Buttons.Shotgun, ["Digit3"]),
+            (Buttons.Chainsaw, ["Digit4"]),
+            (Buttons.Chaingun, ["Digit5"]),
+            (Buttons.RocketLauncher, ["Digit6"]),
+            (Buttons.PlasmaRifle, ["Digit7"]),
+            (Buttons.BFG9000, ["Digit8"]),
+            (Buttons.Map, ["Tab"]),
+            (Buttons.Restart, ["KeyR"]),
+            (Buttons.Menu, ["F1"]),
+            (Buttons.Save, ["F5"]),
+            (Buttons.Load, ["F9"])
         ];
-        foreach ((string code, Buttons expected) in browserKeys)
+        foreach ((Buttons expected, string[] codes) in browserKeyGroups)
+        {
+            foreach (string code in codes)
+            {
+                Buttons actual = BrowserInput.FromCode(code);
+                Check($"browser-key-{code}", actual == expected, new { code, actual, expected });
+            }
+        }
+        string[] unmappedBrowserKeys = ["NotAKey", ""];
+        foreach (string code in unmappedBrowserKeys)
         {
             Buttons actual = BrowserInput.FromCode(code);
-            Check($"browser-key-{code}", actual == expected, new { code, actual, expected });
+            Check($"browser-key-{(code == "" ? "empty" : code)}", actual == Buttons.None,
+                new { code, actual, expected = Buttons.None });
         }
-        const string unknownBrowserKey = "NotAKey";
-        Buttons unknownBrowserKeyResult = BrowserInput.FromCode(unknownBrowserKey);
-        Check($"browser-key-{unknownBrowserKey}", unknownBrowserKeyResult == Buttons.None,
-            new { code = unknownBrowserKey, actual = unknownBrowserKeyResult, expected = Buttons.None });
         (string Name, bool Valid)[] mapNames =
         [
             ("E1M1", true), ("E4M9", true),
