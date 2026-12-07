@@ -177,13 +177,31 @@ No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom l
 
     void SaveToStorage(string json)
     {
-        if (JS is IJSInProcessRuntime sync) sync.InvokeVoid("saveGame", json);
+        if (host != null) _ = host.InvokeVoidAsync("saveGame", json);
+        else if (JS is IJSInProcessRuntime sync) sync.InvokeVoid("saveGame", json);
     }
 
     string? LoadFromStorage() => JS is IJSInProcessRuntime sync ? sync.Invoke<string?>("loadGame") : null;
 
-    void TriggerSave() { inputEvents.Enqueue((Buttons.Save, true, InputSource.Keyboard)); inputEvents.Enqueue((Buttons.Save, false, InputSource.Keyboard)); }
-    void TriggerLoad() { inputEvents.Enqueue((Buttons.Load, true, InputSource.Keyboard)); inputEvents.Enqueue((Buttons.Load, false, InputSource.Keyboard)); }
+    void TriggerSave()
+    {
+        if (game is not null && game.Health > 0 && !game.Finished)
+            SaveToStorage(game.Save());
+    }
+
+    void TriggerLoad()
+    {
+        _ = LoadFromBrowser();
+    }
+
+    async Task LoadFromBrowser()
+    {
+        if (host is null || game is null) return;
+        string? json = await host.InvokeAsync<string?>("loadGame");
+        if (json is null) status = "No save game.";
+        else status = game.TryLoad(json, out string? error) ? "GAME LOADED" : $"LOAD FAILED: {error}";
+        StateHasChanged();
+    }
 
     async Task RunBenchmark()
     {

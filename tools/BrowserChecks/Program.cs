@@ -420,9 +420,45 @@ try
     await WaitForPixels();
     JsonElement initial = await Pixels();
     Check("local-WAD-renders-in-WASM", initial.GetProperty("nonblack").GetInt32() > 200000, initial);
-    await canvas.ClickAsync();
+
+    await page.EvaluateAsync("() => localStorage.removeItem('doomsharp-save')");
+    await page.GetByRole(AriaRole.Button, new() { Name = "Save Game", Exact = true }).ClickAsync();
+    await page.WaitForFunctionAsync("""
+        () => localStorage.getItem('doomsharp-save') !== null
+        """);
     await page.WaitForTimeoutAsync(300);
+    uint savedHash = (await Pixels()).GetProperty("hash").GetUInt32();
+    string savedJson = await page.EvaluateAsync<string>("() => localStorage.getItem('doomsharp-save')") ?? "";
+    using (JsonDocument saved = JsonDocument.Parse(savedJson))
+    {
+        JsonElement root = saved.RootElement;
+        double savedPositionX = root.GetProperty("PositionX").GetDouble();
+        double savedPositionY = root.GetProperty("PositionY").GetDouble();
+        await canvas.ClickAsync();
+        await page.WaitForTimeoutAsync(300);
+        await Hold("w", 500);
+        uint afterMove = (await Pixels()).GetProperty("hash").GetUInt32();
+        bool stateChanged = afterMove != savedHash;
+        Check("browser-save-ui-preserves-observable-state",
+            !string.IsNullOrEmpty(savedJson) && stateChanged,
+            new { positionX = savedPositionX, positionY = savedPositionY, savedHash, afterMove });
+
+        await page.Keyboard.PressAsync("Escape");
+        await page.WaitForTimeoutAsync(300);
+        await canvas.ClickAsync();
+        await page.WaitForTimeoutAsync(300);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Load Game", Exact = true })
+            .EvaluateAsync("button => button.click()");
+        await page.WaitForTimeoutAsync(300);
+        uint afterLoad = (await Pixels()).GetProperty("hash").GetUInt32();
+        string restoredJson = await page.EvaluateAsync<string>("() => localStorage.getItem('doomsharp-save')") ?? "";
+        bool restored = afterLoad != afterMove && restoredJson == savedJson;
+        Check("browser-load-ui-restores-observable-state", restored,
+            new { savedHash, afterLoad, savePreserved = restoredJson == savedJson });
+    }
+
     Check("pointer-capture-preserves-view", (await Pixels()).GetProperty("hash").GetUInt32() == initial.GetProperty("hash").GetUInt32());
+
     double activeScroll = await page.EvaluateAsync<double>("window.scrollY");
     await page.Mouse.WheelAsync(0, 400);
     await page.WaitForTimeoutAsync(400);
