@@ -690,8 +690,7 @@ reproducibly hung at the same pre-existing `AudioContext`/WebAudio step on this
 build **and** on an unmodified main checkout in this environment, confirming it
 is unrelated pre-existing flakiness. In-flight projectiles are discarded rather
 than restored across a save/load cycle, and the feature does not yet have a
-scripted native/browser regression test in the shared `tools/Checks`/
-`tools/BrowserChecks` harnesses.
+scripted native regression test in the shared `tools/Checks` harness.
 
 Chainsaw, plasma rifle and BFG9000 (`Game.cs`, `Renderer.cs`, `Save.cs`,
 `Platform.cs`/`MacPlatform.cs`/`Browser/App.razor` key3/6/7, and extended
