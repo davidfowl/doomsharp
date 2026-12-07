@@ -682,15 +682,15 @@ confirming the Load path end-to-end as well; some repeated synthetic key taps in
 this bare Xvfb sandbox (no window manager) were dropped even for the
 pre-existing Tab binding, which is a known input-delivery limitation of this
 headless environment, not a defect in the Save/Load code path. Browser
-Playwright checks (Save/Load buttons added to `App.razor`, not yet covered by a
-dedicated scripted scenario to avoid touching the shared fixtures PR #27 also
-modifies) passed unchanged at 36/36 on Chromium and 35/35 on WebKit; Firefox
+Playwright checks now include a dedicated Save/Load button scenario that saves
+the initial observable state, moves the game, loads through the UI, and verifies
+the restored canvas state. Existing browser checks passed unchanged at 36/36 on
+Chromium and 35/35 on WebKit; Firefox
 reproducibly hung at the same pre-existing `AudioContext`/WebAudio step on this
 build **and** on an unmodified main checkout in this environment, confirming it
 is unrelated pre-existing flakiness. In-flight projectiles are discarded rather
 than restored across a save/load cycle, and the feature does not yet have a
-scripted native/browser regression test in the shared `tools/Checks`/
-`tools/BrowserChecks` harnesses.
+scripted native regression test in the shared `tools/Checks` harness.
 
 Chainsaw, plasma rifle and BFG9000 (`Game.cs`, `Renderer.cs`, `Save.cs`,
 `Platform.cs`/`MacPlatform.cs`/`Browser/App.razor` key3/6/7, and extended
