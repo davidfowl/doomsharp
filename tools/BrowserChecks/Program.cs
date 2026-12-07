@@ -414,6 +414,22 @@ try
     });
     await page.EvaluateAsync("() => { window.fakeGamepads = []; }");
     await page.WaitForFunctionAsync("() => document.querySelector('#gamepad-status')?.textContent === 'Gamepad disconnected'");
+    string releasedHudBefore = await Hud(355, 0xffdb8a);
+    await page.WaitForTimeoutAsync(500);
+    string releasedHudAfter = await Hud(355, 0xffdb8a);
+    string Ammo(string hud)
+    {
+        int ammo = hud.LastIndexOf("AMMO ", StringComparison.Ordinal);
+        return ammo < 0 ? hud : hud.Substring(ammo, Math.Min(10, hud.Length - ammo)).Trim();
+    }
+    Check("gamepad-disconnect-releases-held-input",
+        Ammo(releasedHudBefore) == Ammo(releasedHudAfter),
+        new { before = releasedHudBefore, after = releasedHudAfter,
+            beforeAmmo = Ammo(releasedHudBefore), afterAmmo = Ammo(releasedHudAfter) });
+    await page.Locator("#gamepad-status").ScreenshotAsync(new()
+    {
+        Path = Path.Combine(output, "gamepad-status-released.png")
+    });
     await page.Keyboard.PressAsync("Escape");
     await page.Locator("input[type=file]").SetInputFilesAsync(Path.Combine(fixtures, "portal-equal.wad"));
     await WaitForLoad();
