@@ -94,6 +94,22 @@ static byte[] Pack4(int value)
     bytes[0] = (byte)value; bytes[1] = (byte)(value >> 8); bytes[2] = (byte)(value >> 16); bytes[3] = (byte)(value >> 24);
     return bytes;
 }
+static byte[] BuildTextureLump(string name)
+{
+    using MemoryStream stream = new();
+    using BinaryWriter writer = new(stream);
+    writer.Write(1);
+    writer.Write(8);
+    byte[] nameBytes = new byte[8];
+    Encoding.ASCII.GetBytes(name).CopyTo(nameBytes, 0);
+    writer.Write(nameBytes);
+    writer.Write(0);
+    writer.Write((short)64);
+    writer.Write((short)64);
+    writer.Write(0);
+    writer.Write((short)0);
+    return stream.ToArray();
+}
 try
 {
     if (mode is "headless" or "all")
@@ -661,6 +677,10 @@ try
         // cleanly instead of overflowing the 32-bit resampled-length computation into a negative array size
         // (observed pre-fix as an uncaught OverflowException instead of the usual InvalidDataException). ---
         {
+            Wad textureWad = new(BuildMinimalWad([("TEXTURE1", BuildTextureLump("FWALL1"))]));
+            Check("wad-texture-lowercase-lookup", textureWad.HasTexture("fwall1"));
+            Check("wad-texture-missing-lookup", !textureWad.HasTexture("MISSING"));
+
             byte[] overflowSound = BuildDmxSound(rate: 1, sampleCount: 100_000);
             byte[] badRateWad = BuildMinimalWad([("PLAYPAL", new byte[768]), ("PNAMES", Pack4(0)), ("DSTEST", overflowSound)]);
             Assets assets = new(new Wad(badRateWad), "MAP01");
