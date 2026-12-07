@@ -43,6 +43,7 @@ public sealed class Wad
     /// </summary>
     public bool HasTexture(string name)
     {
+        name = name.ToUpperInvariant();
         foreach (string lump in new[] { "TEXTURE1", "TEXTURE2" })
         {
             byte[]? b = Find(lump);
