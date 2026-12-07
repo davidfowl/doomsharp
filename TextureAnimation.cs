@@ -53,10 +53,12 @@ public static class TextureAnimation
     }
 
     /// <summary>The 0-based frame within an N-frame cycle for a given tic count, independent of framerate.</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="tics"/> is negative.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="frameCount"/> is not positive.</exception>
     public static int FrameIndex(int tics, int frameCount)
     {
         if (frameCount <= 0) throw new ArgumentOutOfRangeException(nameof(frameCount), frameCount, "Frame count must be positive.");
+        if (tics < 0) throw new ArgumentOutOfRangeException(nameof(tics), tics, "Tics must be non-negative.");
         return tics / TicsPerFrame % frameCount;
     }
 

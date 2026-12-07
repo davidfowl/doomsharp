@@ -47,6 +47,19 @@ static bool RejectsFrameCount(int frameCount)
     return false;
 }
 
+static bool RejectsTics(int tics)
+{
+    try
+    {
+        _ = TextureAnimation.FrameIndex(tics, 4);
+    }
+    catch (ArgumentOutOfRangeException ex) when (ex.ParamName == nameof(tics))
+    {
+        return true;
+    }
+    return false;
+}
+
 // Builds a minimal valid IWAD byte image (header + lump data + directory) from the given name/bytes pairs,
 // for exercising lump parsing against synthetic/malformed data without needing an on-disk fixture file.
 static byte[] BuildMinimalWad((string Name, byte[] Data)[] lumps)
@@ -985,6 +998,13 @@ try
             TextureAnimation.FrameIndex(0, 4) == 0 && TextureAnimation.FrameIndex(7, 4) == 0 &&
             TextureAnimation.FrameIndex(8, 4) == 1 && TextureAnimation.FrameIndex(31, 4) == 3 &&
             TextureAnimation.FrameIndex(32, 4) == 0 && TextureAnimation.FrameIndex(8 * 4 * 97 + 16, 4) == 2);
+        Check("texture-animation-frame-index-rejects-negative-tics",
+            RejectsTics(-1));
+        Check("texture-animation-frame-index-direct-tic-values",
+            TextureAnimation.FrameIndex(0, 4) == 0 &&
+            TextureAnimation.FrameIndex(8, 4) == 1 &&
+            TextureAnimation.FrameIndex(31, 4) == 3 &&
+            RejectsTics(-1));
         Check("texture-animation-frame-index-rejects-non-positive-count",
             RejectsFrameCount(0) && RejectsFrameCount(-1));
         Check("texture-animation-frame-index-positive-count-range",
