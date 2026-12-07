@@ -657,6 +657,32 @@ try
         }
         Check("music-mus-roundtrip-duration", Math.Abs(musDuration - 70 / 140.0) < 1e-9, musDuration);
 
+        // --- WAD/Assets: public lump lookup behavior ---
+        {
+            byte[] lookupWadBytes = BuildMinimalWad([("TEST", [1, 2, 3]), ("TeSt", [4, 5, 6])]);
+            Wad lookupWad = new(lookupWadBytes);
+
+            byte[]? found = lookupWad.Find("tEsT");
+            Check("wad-find-case-insensitive-last-match",
+                found != null && found.AsSpan().SequenceEqual(new byte[] { 4, 5, 6 }),
+                new { found, expected = new byte[] { 4, 5, 6 } });
+            Check("wad-find-missing",
+                lookupWad.Find("MISSING") == null,
+                lookupWad.Find("MISSING"));
+
+            byte[] required = lookupWad.Require("test");
+            Check("wad-require-match",
+                required.AsSpan().SequenceEqual(new byte[] { 4, 5, 6 }),
+                new { required, expected = new byte[] { 4, 5, 6 } });
+
+            InvalidDataException? missingException = null;
+            try { lookupWad.Require("MissingLump"); }
+            catch (InvalidDataException ex) { missingException = ex; }
+            Check("wad-require-missing-name",
+                missingException?.Message.Contains("MissingLump", StringComparison.Ordinal) == true,
+                missingException?.Message);
+        }
+
         // --- WAD/Assets: a malformed DS* sound lump with a pathologically small sample rate must be rejected
         // cleanly instead of overflowing the 32-bit resampled-length computation into a negative array size
         // (observed pre-fix as an uncaught OverflowException instead of the usual InvalidDataException). ---
