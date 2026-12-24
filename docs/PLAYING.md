@@ -1,7 +1,7 @@
 # Playing and publishing DoomSharp
 
-Start with the [quick start](../README.md#quick-start) to run the desktop or Blazor host.
-For the second browser runtime, see the [NetWasm instructions](../NetWasm/README.md).
+Start with the [quick start](../README.md#quick-start) to run the desktop or .NET WASM host.
+For other browser runtimes, see [Native AOT](#publish-the-native-aot-variant) and the [NetWasm instructions](../NetWasm/README.md).
 
 ## Native desktop
 
@@ -61,9 +61,10 @@ not qualify every later revision.
 
 ## Browser WebAssembly
 
-The site offers two browser runtimes: **.NET WASM (Blazor AOT)** at
-`/doomsharp/` and **NetWasm** at `/doomsharp/netwasm/`. Both use the same C#
-engine and Freedoom WAD, with separate browser modules. NetWasm targets
+The site offers three browser runtimes: **Mono AOT** at `/doomsharp/`,
+**Native AOT** at `/doomsharp/nativeaot/`, and **NetWasm** at `/doomsharp/netwasm/`.
+All three use the same C# engine and Freedoom WAD. Mono AOT and Native AOT
+also share the browser host. NetWasm targets
 its narrower `netwasm0.1` API profile; only the desktop-only `Wad(string path)`
 and `Renderer.SavePpm` filesystem methods are excluded from this target. It
 uses the same Canvas/WebAudio browser adapter and supports the same local WAD,
@@ -83,7 +84,8 @@ map name such as `E1M2`; leave it blank for the first map. A local WAD is proces
 on your device, not uploaded. Use only lawfully obtained assets.
 
 The browser runs the same C# engine source files as the desktop executable.
-It uses the .NET WebAssembly runtime via Blazor, not a server-side game process.
+It uses the .NET WebAssembly runtime (`Microsoft.NET.Sdk.WebAssembly`) with a small JavaScript host,
+not Blazor or a server-side game process.
 Release builds compile the engine ahead of time for WebAssembly performance;
 the first publish is slower and needs the `wasm-tools` workload.
 The renderer is software-based; frame rate depends on map complexity and browser.
@@ -120,12 +122,29 @@ and bundled Freedoom license and credits with the site. Uncompressed runtime
 files must remain available; `.br`/`.gz` sidecars are optional and require correct
 content-encoding headers if served.
 
+### Publish the Native AOT variant
+
+Use the [.NET 12 daily SDK](https://github.com/dotnet/sdk#installing-the-sdk)
+for the following commands. On Windows, invoke `C:\net12\dotnet.exe` if that is
+where you installed the daily SDK. Use a separate .NET 10 SDK for the Mono build.
+
+```sh
+feed=https://dnceng.pkgs.visualstudio.com/public/_packaging/dotnet12/nuget/v3/index.json
+dotnet workload install wasm-tools --skip-manifest-update --source "$feed"
+dotnet publish BrowserNativeAot/DoomSharp.BrowserNativeAot.csproj --disable-build-servers -c Release -o artifacts/browser-nativeaot -p:RestoreSources="$feed"
+mkdir -p artifacts/browser/wwwroot/nativeaot
+cp -a artifacts/browser-nativeaot/wwwroot/. artifacts/browser/wwwroot/nativeaot/
+```
+
+Publish Mono AOT first, then serve the combined site as above and open
+`http://localhost:5187/nativeaot/`. Native AOT does not require NetWasm.
+
 ### GitHub Pages
 
 Set repository **Settings > Pages > Source** to **GitHub Actions**. On a push to
 `main`, `.github/workflows/build.yml` publishes the browser site and exercises it
 under `/doomsharp/` in Chromium, Firefox and WebKit; Chromium also tests the
-NetWasm route and records a same-browser rendering comparison. After all three browser jobs
+Native AOT and NetWasm routes and records a same-browser rendering comparison. After all three browser jobs
 succeed, it deploys only the published `wwwroot` contents to the `github-pages`
 environment. Pull requests and other branches test without deploying.
 The deployment job then runs Chromium against the public Pages URL, exercising

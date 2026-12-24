@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net12.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Browser/Program.cs" Link="Program.cs" />
+    <Compile Include="../Assets.cs;../BrowserInput.cs;../Font.cs;../Game.cs;../Instruments.cs;../Music.cs;../Renderer.cs;../Save.cs;../TextureAnimation.cs;../Wad.cs" Link="Engine/%(Filename)%(Extension)" />
+    <Content Include="../Browser/wwwroot/**/*" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="../assets/freedoom/*" Link="wwwroot/assets/freedoom/%(Filename)%(Extension)" ContentRoot="$(MSBuildThisFileDirectory)../" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../LICENSE" Link="wwwroot/LICENSE.txt" ContentRoot="$([System.IO.Path]::Combine($(MSBuildProjectDirectory), $(OutDir), wwwroot))/" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

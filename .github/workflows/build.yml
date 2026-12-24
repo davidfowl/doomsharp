@@ -75,11 +75,28 @@ jobs:
         browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@v4
+      - name: Install .NET 12 daily SDK
+        if: matrix.browser == 'chromium'
+        uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet12
+        with:
+          dotnet-version: "12.0"
+          dotnet-quality: daily
+      - name: Publish .NET 12 Native AOT browser runtime
+        if: matrix.browser == 'chromium'
+        run: |
+          feed=https://dnceng.pkgs.visualstudio.com/public/_packaging/dotnet12/nuget/v3/index.json
+          dotnet workload install wasm-tools --skip-manifest-update --source "$feed"
+          dotnet publish BrowserNativeAot/DoomSharp.BrowserNativeAot.csproj --disable-build-servers -c Release -o artifacts/browser-nativeaot -p:RestoreSources="$feed"
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
       - run: dotnet workload install wasm-tools-net10
       - run: dotnet publish Browser/DoomSharp.Browser.csproj -c Release -o artifacts/browser
+      - name: Add Native AOT to the browser site
+        if: matrix.browser == 'chromium'
+        run: mv artifacts/browser-nativeaot/wwwroot artifacts/browser/wwwroot/nativeaot
       - name: Publish alternative NetWasm browser runtime
         if: matrix.browser == 'chromium'
         run: |
@@ -117,8 +134,8 @@ jobs:
           pactl info > artifacts/browser-audio-device.log
           dotnet run --project tools/BrowserChecks -c Release -- http://127.0.0.1:5187/doomsharp/ tools/e2e-fixtures/generated artifacts/browser-checks ${{ matrix.browser }}
           if [[ "${{ matrix.browser }}" == "chromium" ]]; then
-            dotnet run --project tools/BrowserChecks -c Release -- netwasm http://127.0.0.1:5187/doomsharp/ artifacts/netwasm-checks tools/e2e-fixtures/generated
-            dotnet run --project tools/BrowserChecks -c Release -- sizes artifacts/browser/wwwroot artifacts/netwasm-checks
+            dotnet run --project tools/BrowserChecks -c Release -- compare http://127.0.0.1:5187/doomsharp/ artifacts/runtime-checks tools/e2e-fixtures/generated
+            dotnet run --project tools/BrowserChecks -c Release -- sizes artifacts/browser/wwwroot artifacts/runtime-checks
             dotnet run --project tools/BrowserChecks -c Release -- stats http://127.0.0.1:5187/doomsharp/
           fi
       - uses: actions/upload-pages-artifact@v3
@@ -196,7 +213,7 @@ jobs:
           pactl info > artifacts/pages-audio-device.log
           curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 5 "$PAGES_URL" > /dev/null
           dotnet run --project tools/BrowserChecks -c Release -- "$PAGES_URL" tools/e2e-fixtures/generated artifacts/live-browser-checks chromium
-          dotnet run --project tools/BrowserChecks -c Release -- netwasm "$PAGES_URL" artifacts/live-netwasm-checks tools/e2e-fixtures/generated
+          dotnet run --project tools/BrowserChecks -c Release -- compare "$PAGES_URL" artifacts/live-runtime-checks tools/e2e-fixtures/generated
           dotnet run --project tools/BrowserChecks -c Release -- stats "$PAGES_URL"
       - uses: actions/upload-artifact@v4
         if: always() && steps.current.outputs.deploy == 'true'

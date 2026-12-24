@@ -11,7 +11,8 @@ first-load response bytes (`PerformanceResourceTiming.decodedBodySize` for
 same-origin navigation and resources in a fresh headless Chromium context),
 and the median of five `performance.now()` samples of 120 consecutive C#
 software renders of the paused initial E1M1 scene. Each sample crosses the
-browser-call boundary once; the two JS interop paths differ.
+browser-call boundary once; NetWasm uses a different JS interop path from the
+two .NET variants.
 
 The identical shared Freedoom WAD/credits and comparison data are excluded from
 first-load size; licenses, `.br`/`.gz` sidecars, maps and PDBs are excluded from
@@ -20,23 +21,27 @@ transfer size. Render time measures renderer throughput, **not** full gameplay
 frame rate, startup, WAD loading, audio or input latency. Results depend on the
 CI runner and browser, not just the runtime.
 
-To reproduce on Linux, publish both runtimes per the
-[NetWasm host instructions](../NetWasm/README.md), install Chromium with
+To reproduce on Linux, publish all three runtimes per the
+[NetWasm host instructions](../NetWasm/README.md) and
+[Native AOT publishing instructions](PLAYING.md#publish-the-native-aot-variant), install Chromium with
 `dotnet run --project tools/BrowserChecks -c Release -- install chromium`,
 serve the merged site with `tools/Serve` as described there, then run:
 
 ```sh
 dotnet run --project tools/e2e-fixtures/FixtureGenerator.csproj -c Release -- tools/e2e-fixtures/generated
-dotnet run --project tools/BrowserChecks -c Release -- netwasm http://127.0.0.1:5187/doomsharp/ artifacts/netwasm-checks tools/e2e-fixtures/generated
-dotnet run --project tools/BrowserChecks -c Release -- sizes artifacts/browser/wwwroot artifacts/netwasm-checks
+dotnet run --project tools/BrowserChecks -c Release -- compare http://127.0.0.1:5187/doomsharp/ artifacts/runtime-checks tools/e2e-fixtures/generated
+dotnet run --project tools/BrowserChecks -c Release -- sizes artifacts/browser/wwwroot artifacts/runtime-checks
 dotnet run --project tools/BrowserChecks -c Release -- stats http://127.0.0.1:5187/doomsharp/
 ```
 
-`artifacts/netwasm-checks/render-comparison.json` and
+`artifacts/runtime-checks/render-comparison.json` and
 `artifacts/browser/wwwroot/comparison.json` retain exact values. Chromium CI
-regenerates the comparison after both builds and browser checks pass, before
+regenerates the comparison after all builds and browser checks pass, before
 Pages deployment. The benchmark button on each page times 120 renders on your
 own machine (reload first for the initial scene).
+
+Use `aot` instead of `compare` to check only Mono AOT and Native AOT, without
+publishing or running NetWasm. The published comparison table requires all three.
 
 ## Verification and development tools
 

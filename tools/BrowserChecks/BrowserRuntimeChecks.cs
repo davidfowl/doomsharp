@@ -2,17 +2,28 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
-internal static class NetWasmChecks
+internal static class BrowserRuntimeChecks
 {
-    public static async Task<int> Run(string baseUrl, string output, bool onlyNetWasm = false, string? fixtures = null)
+    public static async Task<int> Run(string baseUrl, string output, string mode, string? fixtures = null)
     {
+        var mono = (Id: "dotnet-aot", Route: "");
+        var native = (Id: "native-aot", Route: "nativeaot/");
+        var netwasm = (Id: "netwasm", Route: "netwasm/");
+        var runtimes = mode switch
+        {
+            "compare" => new[] { mono, native, netwasm },
+            "aot" => new[] { mono, native },
+            "netwasm-only" => new[] { netwasm },
+            "netwasm" => new[] { mono, netwasm },
+            _ => throw new ArgumentException("Unsupported runtime comparison.", nameof(mode)),
+        };
         if (Directory.Exists(output)) throw new IOException("Evidence directory already exists: " + output);
         Directory.CreateDirectory(output);
         using IPlaywright playwright = await Playwright.CreateAsync();
         await using IBrowser browser = await playwright.Chromium.LaunchAsync(new() { Headless = true });
         List<object> results = [];
         int? baselineChecksum = null;
-        foreach (string runtime in onlyNetWasm ? new[] { "netwasm/" } : new[] { "", "netwasm/" })
+        foreach (var (runtime, route) in runtimes)
         {
             IPage page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 1200, Height = 800 } });
             List<string> errors = [];
@@ -21,7 +32,7 @@ internal static class NetWasmChecks
             {
                 if (request.Failure != "net::ERR_ABORTED") errors.Add($"{request.Url}: {request.Failure}");
             };
-            string url = baseUrl.TrimEnd('/') + "/" + runtime;
+            string url = baseUrl.TrimEnd('/') + "/" + route;
             await page.AddInitScriptAsync("""
                 window.soundStarts = 0;
                 const start = AudioBufferSourceNode.prototype.start;
@@ -109,7 +120,7 @@ internal static class NetWasmChecks
             await page.WaitForTimeoutAsync(150);
             uint after = await page.EvaluateAsync<uint>(pixelHash);
             if (before == after) throw new InvalidOperationException($"{runtime}: keyboard turn did not change rendered scene.");
-            if (runtime.Length > 0)
+            if (route.Length > 0)
             {
                 await page.Locator("#game").ClickAsync();
                 int priorSound = await page.EvaluateAsync<int>("window.soundStarts");
@@ -124,7 +135,7 @@ internal static class NetWasmChecks
             await page.EvaluateAsync("window.dispatchEvent(new Event('blur'))");
             List<double> timings = [];
             int? checksum = null;
-            for (int sample = 0; sample < (onlyNetWasm ? 1 : 5); sample++)
+            for (int sample = 0; sample < (mode == "netwasm-only" ? 1 : 5); sample++)
             {
                 await page.GetByRole(AriaRole.Button, new() { Name = "Benchmark 120 renders" }).ClickAsync();
                 string text = await page.Locator("#status").InnerTextAsync();
@@ -139,15 +150,15 @@ internal static class NetWasmChecks
             }
             timings.Sort();
             if (baselineChecksum is not null && baselineChecksum != checksum)
-                throw new InvalidOperationException("The two runtimes rendered different benchmark checksums; speed comparison is invalid.");
+                throw new InvalidOperationException($"{runtime}: benchmark checksum differed from the baseline; speed comparison is invalid.");
             baselineChecksum = checksum;
-            await page.ScreenshotAsync(new() { Path = Path.Combine(output, runtime.Length == 0 ? "blazor.png" : "netwasm.png") });
-            results.Add(new { runtime = runtime.Length == 0 ? "blazor-aot" : "netwasm", url,
+            await page.ScreenshotAsync(new() { Path = Path.Combine(output, runtime == mono.Id ? "dotnet.png" : runtime + ".png") });
+            results.Add(new { runtime, url,
                 renderMilliseconds = timings[timings.Count / 2], samplesMilliseconds = timings,
                 checksum,
                 firstLoad = downloads,
                 browser = await page.EvaluateAsync<string>("navigator.userAgent") });
-            if (runtime.Length > 0 && fixtures is not null)
+            if (route.Length > 0 && fixtures is not null)
             {
                 uint original = await page.EvaluateAsync<uint>(pixelHash);
                 await page.Locator("input[type=file]").SetInputFilesAsync(Path.Combine(fixtures, "portal-equal.wad"));
@@ -160,7 +171,7 @@ internal static class NetWasmChecks
                             document.querySelector('#status').textContent.startsWith('Playing ');
                     }
                     """, original);
-                if (errors.Count > 0) throw new InvalidOperationException("NetWasm local WAD errors: " + string.Join("; ", errors));
+                if (errors.Count > 0) throw new InvalidOperationException($"{runtime}: local WAD errors: " + string.Join("; ", errors));
             }
             await page.CloseAsync();
         }
