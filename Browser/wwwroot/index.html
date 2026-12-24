@@ -13,8 +13,8 @@
   <main>
     <h1>DoomSharp</h1>
     <p>The same C# engine, running locally in WebAssembly. Incomplete DOOM compatibility.</p>
-    <p>Choose a runtime: <strong>.NET WASM (AOT)</strong> · <a href="netwasm/">NetWasm</a>.
-    The two versions share the C# game engine and bundled Freedoom assets.</p>
+    <p>Choose a runtime: <strong id="mono-aot">Mono AOT</strong> · <a id="native-aot" href="nativeaot/">Native AOT</a> · <a id="netwasm" href="netwasm/">NetWasm</a>.
+    All three versions share the C# game engine and bundled Freedoom assets.</p>
     <div class="controls">
       <button id="restart" disabled>Restart Freedoom</button>
       <label>Local WAD <input id="wad" type="file" accept=".wad" disabled /></label>
