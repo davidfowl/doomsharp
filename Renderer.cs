@@ -365,6 +365,7 @@ public sealed class Renderer
         if (game.Health <= 0) return;
         string name = game.SelectedWeapon switch
         {
+            Weapon.Fist => game.FireTime > 0 ? "PISGB0" : "PISGA0",
             Weapon.RocketLauncher => game.RocketFireTicks > 12 ? "MISGB0" : "MISGA0",
             Weapon.Chaingun => game.ChaingunFrame == 0 ? "CHGGA0" : "CHGGB0",
             Weapon.Shotgun => game.FireTime > .65 ? "SHTGB0" : "SHTGA0",
@@ -495,7 +496,6 @@ public sealed class Renderer
         }
     }
 
-#if !NETWASM
     public void SavePpm(string path)
     {
         using FileStream file = File.Create(path);
@@ -503,5 +503,4 @@ public sealed class Renderer
         file.Write(header);
         foreach (int pixel in Pixels) { file.WriteByte((byte)(pixel >> 16)); file.WriteByte((byte)(pixel >> 8)); file.WriteByte((byte)pixel); }
     }
-#endif
 }

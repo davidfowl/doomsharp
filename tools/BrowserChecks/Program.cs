@@ -6,10 +6,8 @@ using DoomSharp;
 const string FreedoomSha256 = "7323bcc168c5a45ff10749b339960e98314740a734c30d4b9f3337001f9e703d";
 
 if (args.Length > 0 && args[0] == "install") return Microsoft.Playwright.Program.Main(args);
-if (args.Length == 3 && args[0] == "netwasm") return await NetWasmChecks.Run(args[1], args[2]);
-if (args.Length == 3 && args[0] == "netwasm-only") return await NetWasmChecks.Run(args[1], args[2], onlyNetWasm: true);
-if (args.Length == 4 && args[0] == "netwasm") return await NetWasmChecks.Run(args[1], args[2], fixtures: args[3]);
-if (args.Length == 4 && args[0] == "netwasm-only") return await NetWasmChecks.Run(args[1], args[2], onlyNetWasm: true, fixtures: args[3]);
+if (args.Length is 3 or 4 && args[0] is "compare" or "aot" or "netwasm" or "netwasm-only")
+    return await BrowserRuntimeChecks.Run(args[1], args[2], args[0], args.Length == 4 ? args[3] : null);
 if (args.Length == 3 && args[0] == "sizes") return BrowserSizes.Write(args[1], args[2]);
 if (args.Length == 2 && args[0] == "stats") return await BrowserSizes.CheckSite(args[1]);
 
@@ -57,7 +55,12 @@ try
         window.soundStarts = 0;
         window.audioContexts = [];
         window.inputTrace = [];
-        for (const name of ['keydown','keyup','blur','focus','pointerlockchange'])
+        window.fakeGamepads = [];
+        Object.defineProperty(navigator, "getGamepads", {
+            configurable: true,
+            value: () => window.fakeGamepads
+        });
+        for (const name of ['keydown','keyup','blur','focus','visibilitychange','pointerlockchange'])
             window.addEventListener(name, event => {
                 window.inputTrace.push({name,code:event.code,focus:document.activeElement?.id,
                     locked:document.pointerLockElement?.id,time:performance.now()});
@@ -83,10 +86,28 @@ try
         };
         """);
     IResponse bundledWad = await page.RunAndWaitForResponseAsync(
-        () => page.GotoAsync(args[0]),
+        () => page.GotoAsync(new Uri(baseUri, "?touchControls=davidfowl&gamepadControls=davidfowl").AbsoluteUri),
         response => response.Url == new Uri(baseUri, "assets/freedoom/freedoom1.wad").AbsoluteUri);
     await page.GetByRole(AriaRole.Button, new() { Name = "Restart Freedoom", Exact = true }).WaitForAsync();
     ILocator canvas = page.Locator("#game");
+    Check("gamepad-dead-zone-filtering",
+        BrowserInput.FromGamepad(0.1, -0.1, 0) == Buttons.None);
+    Check("gamepad-axis-mapping",
+        BrowserInput.FromGamepad(-0.8, -0.8, 0) == (Buttons.Forward | Buttons.TurnLeft));
+    Check("gamepad-face-button-mapping",
+        BrowserInput.FromGamepad(0, 0, (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3))
+            == (Buttons.Fire | Buttons.Use | Buttons.Run | Buttons.Pistol));
+    Check("gamepad-weapon-selection-mapping",
+        BrowserInput.FromGamepad(0, 0, (1 << 4) | (1 << 5))
+            == (Buttons.Shotgun | Buttons.Chaingun));
+    await page.EvaluateAsync("() => { window.fakeGamepads = []; }");
+    await page.WaitForTimeoutAsync(250);
+    string gamepadStatus = await page.Locator("#gamepad-status").TextContentAsync() ?? "";
+    Check("gamepad-connected-disconnected-state", gamepadStatus == "Gamepad disconnected", gamepadStatus);
+    await page.Locator("#gamepad-status").ScreenshotAsync(new()
+    {
+        Path = Path.Combine(output, "gamepad-status-disconnected.png")
+    });
     // A fixed sleep here raced with the browser's main thread staying busy servicing the
     // WASM autoplay render loop (this runs before the game is paused), which could leave
     // the scroll unprocessed by the time the assertion ran under Firefox on loaded CI
@@ -297,21 +318,161 @@ try
     Check("Freedoom-fires-before-first-click", autoplayHud.Contains("PISTOL", StringComparison.Ordinal)
         && !autoplayHud.Contains("AMMO 50 ", StringComparison.Ordinal), autoplayHud);
     Check("autoplay-remains-silent", await page.EvaluateAsync<bool>("window.audioContexts.length === 0 && window.soundStarts === 0"));
+    (string Id, int Button)[] touchButtons =
+    [
+        ("#touch-forward", 1),
+        ("#touch-back", 2),
+        ("#touch-turn-left", 16),
+        ("#touch-turn-right", 32),
+        ("#touch-fire", 64),
+        ("#touch-use", 128)
+    ];
+    bool[] touchPassed = new bool[touchButtons.Length];
+    for (int i = 0; i < touchButtons.Length; i++)
+    {
+        (string id, int button) = touchButtons[i];
+        await page.Locator(id).DispatchEventAsync("pointerdown", new
+        {
+            pointerId = 1,
+            pointerType = "touch",
+            isPrimary = true,
+            buttons = 1
+        });
+        await page.WaitForTimeoutAsync(250);
+        int downState = await page.EvaluateAsync<int>(
+            "async () => { const module = await import('./host.js'); return await module.touchState(); }");
+        await page.Locator(id).DispatchEventAsync("pointerup", new
+        {
+            pointerId = 1,
+            pointerType = "touch",
+            isPrimary = true,
+            buttons = 0
+        });
+        await page.WaitForTimeoutAsync(250);
+        int upState = await page.EvaluateAsync<int>(
+            "async () => { const module = await import('./host.js'); return await module.touchState(); }");
+        touchPassed[i] = (downState & button) != 0 && (upState & button) == 0;
+    }
+    Check("touch-actions-reach-game-input", touchPassed.All(passed => passed),
+        new { actions = touchButtons.Select((item, i) => new { item.Id, item.Button, passed = touchPassed[i] }).ToArray() });
+    await page.Locator("#touch-forward").DispatchEventAsync("pointerdown", new
+    {
+        pointerId = 2,
+        pointerType = "touch",
+        isPrimary = true,
+        buttons = 1
+    });
+    await page.Locator("#touch-forward").DispatchEventAsync("pointerup", new
+    {
+        pointerId = 2,
+        pointerType = "touch",
+        isPrimary = true,
+        buttons = 0
+    });
+    await page.WaitForTimeoutAsync(250);
+    int sameTickState = await page.EvaluateAsync<int>(
+        "async () => { const module = await import('./host.js'); return await module.touchState(); }");
+    Check("touch-same-tick-down-up-does-not-remain-held", (sameTickState & 1) == 0, sameTickState);
+    await page.Locator(".touch-controls").ScreenshotAsync(new()
+    {
+        Path = Path.Combine(output, "touch-controls.png")
+    });
+    await page.WaitForTimeoutAsync(250);
     await CheckPageScroll("active-wheel-outside-canvas-scrolls-page", false);
     await canvas.ClickAsync();
     await page.WaitForFunctionAsync("window.audioContexts.some(context => context.state === 'running')");
     await Hold("Control", 400);
     Check("Freedoom-WebAudio-after-click", await page.EvaluateAsync<int>("window.soundStarts") > 0,
         await page.EvaluateAsync<JsonElement>("({states:window.audioContexts.map(a=>a.state),status:document.querySelector('#status').textContent})"));
+    await page.EvaluateAsync("""
+        () => {
+            window.fakeGamepads = [{
+                connected: true,
+                axes: [-1, -1, 0, 0],
+                buttons: Array.from({ length: 6 }, (_, index) =>
+                    ({ pressed: index === 0 }))
+            }];
+        }
+        """);
+    await page.WaitForFunctionAsync("() => document.querySelector('#gamepad-status')?.textContent === 'Gamepad connected'");
+    string connectedGamepadStatus = await page.Locator("#gamepad-status").TextContentAsync() ?? "";
+    JsonElement beforeGamepad = await Pixels();
+    await page.WaitForTimeoutAsync(500);
+    JsonElement afterGamepad = await Pixels();
+    string gamepadHud = await Hud(355, 0xffdb8a);
+    bool gamepadMoved = afterGamepad.GetProperty("hash").GetUInt32() != beforeGamepad.GetProperty("hash").GetUInt32();
+    Check("gamepad-connected-polling",
+        connectedGamepadStatus == "Gamepad connected" && gamepadMoved
+            && gamepadHud.Contains("PISTOL", StringComparison.Ordinal)
+            && !gamepadHud.Contains("AMMO 50 ", StringComparison.Ordinal),
+        new { status = connectedGamepadStatus, moved = gamepadMoved, hud = gamepadHud });
+    await page.Locator("#gamepad-status").ScreenshotAsync(new()
+    {
+        Path = Path.Combine(output, "gamepad-status-connected.png")
+    });
+    await page.EvaluateAsync("() => { window.fakeGamepads = []; }");
+    await page.WaitForFunctionAsync("() => document.querySelector('#gamepad-status')?.textContent === 'Gamepad disconnected'");
+    string releasedHudBefore = await Hud(355, 0xffdb8a);
+    await page.WaitForTimeoutAsync(500);
+    string releasedHudAfter = await Hud(355, 0xffdb8a);
+    string Ammo(string hud)
+    {
+        int ammo = hud.LastIndexOf("AMMO ", StringComparison.Ordinal);
+        return ammo < 0 ? hud : hud.Substring(ammo, Math.Min(10, hud.Length - ammo)).Trim();
+    }
+    Check("gamepad-disconnect-releases-held-input",
+        Ammo(releasedHudBefore) == Ammo(releasedHudAfter),
+        new { before = releasedHudBefore, after = releasedHudAfter,
+            beforeAmmo = Ammo(releasedHudBefore), afterAmmo = Ammo(releasedHudAfter) });
+    await page.Locator("#gamepad-status").ScreenshotAsync(new()
+    {
+        Path = Path.Combine(output, "gamepad-status-released.png")
+    });
     await page.Keyboard.PressAsync("Escape");
     await page.Locator("input[type=file]").SetInputFilesAsync(Path.Combine(fixtures, "portal-equal.wad"));
     await WaitForLoad();
     await WaitForPixels();
     JsonElement initial = await Pixels();
     Check("local-WAD-renders-in-WASM", initial.GetProperty("nonblack").GetInt32() > 200000, initial);
-    await canvas.ClickAsync();
+
+    await page.EvaluateAsync("() => localStorage.removeItem('doomsharp-save')");
+    await page.GetByRole(AriaRole.Button, new() { Name = "Save Game", Exact = true }).ClickAsync();
+    await page.WaitForFunctionAsync("""
+        () => localStorage.getItem('doomsharp-save') !== null
+        """);
     await page.WaitForTimeoutAsync(300);
+    uint savedHash = (await Pixels()).GetProperty("hash").GetUInt32();
+    string savedJson = await page.EvaluateAsync<string>("() => localStorage.getItem('doomsharp-save')") ?? "";
+    using (JsonDocument saved = JsonDocument.Parse(savedJson))
+    {
+        JsonElement root = saved.RootElement;
+        double savedPositionX = root.GetProperty("PositionX").GetDouble();
+        double savedPositionY = root.GetProperty("PositionY").GetDouble();
+        await canvas.ClickAsync();
+        await page.WaitForTimeoutAsync(300);
+        await Hold("w", 500);
+        uint afterMove = (await Pixels()).GetProperty("hash").GetUInt32();
+        bool stateChanged = afterMove != savedHash;
+        Check("browser-save-ui-preserves-observable-state",
+            !string.IsNullOrEmpty(savedJson) && stateChanged,
+            new { positionX = savedPositionX, positionY = savedPositionY, savedHash, afterMove });
+
+        await page.Keyboard.PressAsync("Escape");
+        await page.WaitForTimeoutAsync(300);
+        await canvas.ClickAsync();
+        await page.WaitForTimeoutAsync(300);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Load Game", Exact = true })
+            .EvaluateAsync("button => button.click()");
+        await page.WaitForTimeoutAsync(300);
+        uint afterLoad = (await Pixels()).GetProperty("hash").GetUInt32();
+        string restoredJson = await page.EvaluateAsync<string>("() => localStorage.getItem('doomsharp-save')") ?? "";
+        bool restored = afterLoad != afterMove && restoredJson == savedJson;
+        Check("browser-load-ui-restores-observable-state", restored,
+            new { savedHash, afterLoad, savePreserved = restoredJson == savedJson });
+    }
+
     Check("pointer-capture-preserves-view", (await Pixels()).GetProperty("hash").GetUInt32() == initial.GetProperty("hash").GetUInt32());
+
     double activeScroll = await page.EvaluateAsync<double>("window.scrollY");
     await page.Mouse.WheelAsync(0, 400);
     await page.WaitForTimeoutAsync(400);
@@ -339,6 +500,50 @@ try
         Check("pointer-look-turns-world", (await Pixels()).GetProperty("hash").GetUInt32() != moved.GetProperty("hash").GetUInt32());
     }
     else diagnostics.Add("Pointer lock unavailable in this browser session; mouse-look behavior is unverified.");
+    await page.Keyboard.DownAsync("w");
+    await page.WaitForTimeoutAsync(250);
+    await page.EvaluateAsync("window.dispatchEvent(new Event('blur'))");
+    await page.WaitForTimeoutAsync(300);
+    JsonElement blurPaused = await Pixels();
+    await page.Keyboard.UpAsync("w");
+    await page.WaitForTimeoutAsync(300);
+    JsonElement blurStill = await Pixels();
+    Check("blur-pauses-held-movement",
+        blurPaused.GetProperty("hash").GetUInt32() == blurStill.GetProperty("hash").GetUInt32());
+    Check("blur-releases-pointer",
+        await page.EvaluateAsync<bool>("document.pointerLockElement === null"));
+    await canvas.ClickAsync();
+    await page.WaitForTimeoutAsync(300);
+    JsonElement blurResetBefore = await Pixels();
+    await page.WaitForTimeoutAsync(400);
+    JsonElement blurResetAfter = await Pixels();
+    Check("blur-clears-held-input",
+        blurResetBefore.GetProperty("hash").GetUInt32() == blurResetAfter.GetProperty("hash").GetUInt32());
+    await page.Keyboard.DownAsync("w");
+    await page.WaitForTimeoutAsync(250);
+    await page.EvaluateAsync("""
+        () => {
+            Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+            document.dispatchEvent(new Event('visibilitychange'));
+        }
+        """);
+    await page.WaitForTimeoutAsync(300);
+    JsonElement hiddenPaused = await Pixels();
+    await page.Keyboard.UpAsync("w");
+    await page.WaitForTimeoutAsync(300);
+    JsonElement hiddenStill = await Pixels();
+    await page.EvaluateAsync("delete document.hidden");
+    Check("hidden-tab-pauses-held-movement",
+        hiddenPaused.GetProperty("hash").GetUInt32() == hiddenStill.GetProperty("hash").GetUInt32());
+    Check("hidden-tab-releases-pointer",
+        await page.EvaluateAsync<bool>("document.pointerLockElement === null"));
+    await canvas.ClickAsync();
+    await page.WaitForTimeoutAsync(300);
+    JsonElement hiddenResetBefore = await Pixels();
+    await page.WaitForTimeoutAsync(400);
+    JsonElement hiddenResetAfter = await Pixels();
+    Check("hidden-tab-clears-held-input",
+        hiddenResetBefore.GetProperty("hash").GetUInt32() == hiddenResetAfter.GetProperty("hash").GetUInt32());
     await page.Keyboard.PressAsync("Escape");
     await page.WaitForTimeoutAsync(300);
     JsonElement paused = await Pixels();
@@ -609,7 +814,6 @@ try
     }
     Check("no-unhandled-browser-errors", errors.Count == 0, errors);
     Check("resources-stay-under-base-path", outsideBase.Count == 0, outsideBase);
-    Check("no-false-fatal-error-banner", !await page.Locator("#blazor-error-ui").IsVisibleAsync());
 }
 catch (Exception ex) when (ex is PlaywrightException or IOException or InvalidOperationException or TimeoutException)
 {

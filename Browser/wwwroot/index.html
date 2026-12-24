@@ -6,14 +6,47 @@
   <base href="./" />
   <title>DoomSharp</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="preload" id="webassembly" />
+  <script type="importmap"></script>
 </head>
 <body>
-  <main id="app">Loading the C# WebAssembly runtime...</main>
+  <main>
+    <h1>DoomSharp</h1>
+    <p>The same C# engine, running locally in WebAssembly. Incomplete DOOM compatibility.</p>
+    <p>Choose a runtime: <strong id="mono-aot">Mono AOT</strong> · <a id="native-aot" href="nativeaot/">Native AOT</a> · <a id="netwasm" href="netwasm/">NetWasm</a>.
+    All three versions share the C# game engine and bundled Freedoom assets.</p>
+    <div class="controls">
+      <button id="restart" disabled>Restart Freedoom</button>
+      <label>Local WAD <input id="wad" type="file" accept=".wad" disabled /></label>
+      <label>Map <input id="map" aria-label="Map" size="8" /></label>
+      <label><input id="mute" type="checkbox" /> Mute</label>
+      <button id="save" disabled>Save Game</button>
+      <button id="load" disabled>Load Game</button>
+      <button id="benchmark" disabled>Benchmark 120 renders</button>
+    </div>
+    <p id="status" role="status">Loading the C# WebAssembly runtime...</p>
+    <canvas id="game" width="640" height="400" tabindex="0" aria-label="DoomSharp game"></canvas>
+    <template id="gamepad-template"><p id="gamepad-status">Gamepad disconnected</p></template>
+    <template id="touch-template">
+      <div class="touch-controls" aria-label="Touch controls">
+        <button id="touch-turn-left" type="button" aria-label="Turn left" data-button="TurnLeft">Turn left</button>
+        <button id="touch-forward" type="button" aria-label="Forward" data-button="Forward">Forward</button>
+        <button id="touch-turn-right" type="button" aria-label="Turn right" data-button="TurnRight">Turn right</button>
+        <button id="touch-fire" type="button" aria-label="Fire" data-button="Fire">Fire</button>
+        <button id="touch-back" type="button" aria-label="Back" data-button="Back">Back</button>
+        <button id="touch-use" type="button" aria-label="Use" data-button="Use">Use</button>
+      </div>
+    </template>
+    <p>Freedoom starts automatically without sound. Click the game to enable sound and capture the mouse. Touch controls do not capture the mouse. WASD moves, arrows turn,
+    Ctrl/click fires, E/Space uses, Shift runs, 1-7 selects weapons, Tab maps,
+    R restarts, F1 opens the menu, F5/Save Game saves, F9/Load Game loads. Esc releases the pointer and pauses. Click to resume.</p>
+    <p>Local WADs stay on your device (64 MiB limit). Map defaults to the first map.
+    No proprietary assets included. <a href="assets/freedoom/COPYING.txt">Freedoom license</a>,
+    <a href="assets/freedoom/CREDITS.txt">credits</a>,
+    <a href="assets/freedoom/CREDITS-MUSIC.txt">music credits</a>.</p>
+  </main>
   <section id="comparison" aria-label="Published build comparison">Loading published comparison...</section>
-  <div id="blazor-error-ui" role="alert">
-    The application stopped unexpectedly. See the browser console for details. <a href="">Reload</a>
-  </div>
-  <script src="_framework/blazor.webassembly.js"></script>
+  <script type="module" src="main.js"></script>
   <script type="module" src="comparison.js"></script>
 </body>
 </html>

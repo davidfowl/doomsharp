@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Font.cs" Link="Engine/Font.cs" />
+    <Compile Include="../../BrowserInput.cs" Link="Engine/BrowserInput.cs" />
     <PackageReference Include="Microsoft.Playwright" Version="1.56.0" />
   </ItemGroup>
 </Project>

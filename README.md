@@ -16,14 +16,16 @@ trying another WAD.
 
 | Version | What runs |
 |---|---|
-| [Play .NET WASM (Blazor AOT)](https://davidfowl.github.io/doomsharp/) | The C# engine compiled ahead of time for the browser. |
+| [Play Mono AOT](https://davidfowl.github.io/doomsharp/) | The C# engine compiled ahead of time with the .NET 10 Mono toolchain. |
+| [Play Native AOT](https://davidfowl.github.io/doomsharp/nativeaot/) | The same engine compiled with the .NET 12 Native AOT toolchain. |
 | [Play NetWasm](https://davidfowl.github.io/doomsharp/netwasm/) | The same engine compiled with the experimental [NetWasm toolchain](NetWasm/README.md). |
 
-These links point to GitHub Pages and require a successful deployment. Both
+These links point to GitHub Pages and require a successful deployment. All three
 versions use the same bundled Freedoom WAD, support a local WAD (up to 64 MiB),
 and keep selected WADs on your device. Click the game to enable sound and mouse
-capture; see [controls](docs/PLAYING.md#controls). Mobile/touch controls and
-gamepads are not implemented.
+capture; see [controls](docs/PLAYING.md#controls). On-screen touch controls and
+standard gamepads are available behind owner-only rollout flags in the browser
+host.
 
 ## Quick start
 
@@ -39,7 +41,7 @@ locally (without publishing), install the browser workload and open
 
 ```sh
 dotnet workload install wasm-tools
-dotnet run --project Browser/DoomSharp.Browser.csproj -c Release --urls http://localhost:5187
+dotnet run --project Browser/DoomSharp.Browser.csproj -c Release
 ```
 
 For publishing and other ways to run it, see [desktop and browser instructions](docs/PLAYING.md)
@@ -50,7 +52,7 @@ or the [NetWasm host instructions](NetWasm/README.md).
 Follow [Wad.cs](Wad.cs) for classic WAD parsing, [Game.cs](Game.cs) for movement,
 combat and map actions, and [Renderer.cs](Renderer.cs) for BSP-based software
 rendering. [Platform.cs](Platform.cs) and [Program.cs](Program.cs) connect the
-engine to native windows and audio; [Browser/](Browser/) and [NetWasm/](NetWasm/)
+engine to native windows and audio; [Browser/](Browser/), [BrowserNativeAot/](BrowserNativeAot/), and [NetWasm/](NetWasm/)
 host the same C# sources on the web. From textures and automap to switches,
 music and save games, this is a compact place to explore how a playable game
 crosses native and WebAssembly boundaries.

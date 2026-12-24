@@ -1,6 +1,20 @@
 const container = document.querySelector("#comparison");
+const site = new URL("./", import.meta.url);
+if (site.pathname.endsWith("/nativeaot/")) {
+    site.pathname = site.pathname.slice(0, -"nativeaot/".length);
+    const mono = document.querySelector("#mono-aot");
+    const native = document.querySelector("#native-aot");
+    const monoLink = document.createElement("a");
+    monoLink.href = site.href;
+    monoLink.textContent = mono.textContent;
+    mono.replaceWith(monoLink);
+    const current = document.createElement("strong");
+    current.textContent = native.textContent;
+    native.replaceWith(current);
+    document.querySelector("#netwasm").href = new URL("netwasm/", site);
+}
 try {
-    const response = await fetch(new URL("./comparison.json", import.meta.url));
+    const response = await fetch(new URL("comparison.json", site));
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const stats = await response.json();
     const runs = Object.fromEntries(stats.render.map(run => [run.runtime, run]));
@@ -13,7 +27,8 @@ try {
     for (const text of ["Runtime", "First load (raw)", "Published files (raw)", "Published files (Brotli)", "120 renders"])
         header.insertCell().textContent = text;
     for (const [runtime, bytes, brotliBytes, label] of [
-        ["blazor-aot", stats.blazorBytes, stats.blazorBrotliBytes, ".NET WASM (Blazor AOT)"],
+        ["dotnet-aot", stats.dotnetBytes, stats.dotnetBrotliBytes, "Mono AOT"],
+        ["native-aot", stats.nativeAotBytes, stats.nativeAotBrotliBytes, "Native AOT"],
         ["netwasm", stats.netwasmBytes, stats.netwasmBrotliBytes, "NetWasm"]]) {
         const row = table.insertRow();
         row.insertCell().textContent = label;

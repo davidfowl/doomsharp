@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "DoomSharp.Browser": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5187"
+    }
+  }
+}

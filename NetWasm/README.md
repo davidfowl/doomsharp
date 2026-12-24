@@ -1,10 +1,9 @@
 # NetWasm browser host
 
 This project compiles the same DoomSharp engine files as the Blazor host using
-[NetWasm](https://github.com/zion-sati/NetWasm) SDK 0.11.3, at its `O3`
-optimization preset with the NetWasmGC collector, and its `NetWasm.System.Linq`
-and `NetWasm.System.Text.Json` 0.11.0 packages. It publishes a standalone
-JS-callable WebAssembly module; the browser page uses the existing
+[NetWasm](https://github.com/zion-sati/NetWasm) SDK 0.18.0, at its default size-first
+`Oz` preset with the NetWasmGC collector. It publishes
+a standalone JS-callable WebAssembly module; the browser page uses the existing
 Canvas/WebAudio/keyboard adapter. The two browser builds are separate: switching
 versions loads a new page, not a second runtime in the same page.
 
@@ -31,8 +30,7 @@ NetWasm is a pre-1.0 toolchain with a
 Review its terms before using the SDK in a commercial build pipeline; generated
 applications retain their authors' chosen license subject to included notices.
 
-The `NETWASM` conditional only excludes unused desktop filesystem helpers;
-engine/rendering/gameplay sources otherwise remain shared. See
+Every engine, rendering and gameplay source is shared, without conditionals. See
 [development and verification](../docs/DEVELOPMENT.md#published-build-comparison)
 for benchmark methodology and [playing and publishing](../docs/PLAYING.md#browser-webassembly)
 for browser limitations and site deployment instructions.

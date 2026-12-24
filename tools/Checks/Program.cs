@@ -34,6 +34,31 @@ static void Tick(Game game, Buttons buttons = Buttons.None, int count = 1)
     Input input = new() { Held = buttons };
     for (int i = 0; i < count; i++) game.Tick(input, 1.0 / 35);
 }
+static bool RejectsFrameCount(int frameCount)
+{
+    try
+    {
+        _ = TextureAnimation.FrameIndex(0, frameCount);
+    }
+    catch (ArgumentOutOfRangeException ex) when (ex.ParamName == nameof(frameCount))
+    {
+        return true;
+    }
+    return false;
+}
+
+static bool RejectsTics(int tics)
+{
+    try
+    {
+        _ = TextureAnimation.FrameIndex(tics, 4);
+    }
+    catch (ArgumentOutOfRangeException ex) when (ex.ParamName == nameof(tics))
+    {
+        return true;
+    }
+    return false;
+}
 
 // Builds a minimal valid IWAD byte image (header + lump data + directory) from the given name/bytes pairs,
 // for exercising lump parsing against synthetic/malformed data without needing an on-disk fixture file.
@@ -82,6 +107,22 @@ static byte[] Pack4(int value)
     bytes[0] = (byte)value; bytes[1] = (byte)(value >> 8); bytes[2] = (byte)(value >> 16); bytes[3] = (byte)(value >> 24);
     return bytes;
 }
+static byte[] BuildTextureLump(string name)
+{
+    using MemoryStream stream = new();
+    using BinaryWriter writer = new(stream);
+    writer.Write(1);
+    writer.Write(8);
+    byte[] nameBytes = new byte[8];
+    Encoding.ASCII.GetBytes(name).CopyTo(nameBytes, 0);
+    writer.Write(nameBytes);
+    writer.Write(0);
+    writer.Write((short)64);
+    writer.Write((short)64);
+    writer.Write(0);
+    writer.Write((short)0);
+    return stream.ToArray();
+}
 try
 {
     if (mode is "headless" or "all")
@@ -114,10 +155,138 @@ try
     }
     if (mode is "engine" or "all")
     {
-        Check("shared-browser-weapon-keys", BrowserInput.FromCode("Digit3") == Buttons.Chainsaw &&
-            BrowserInput.FromCode("Digit6") == Buttons.PlasmaRifle &&
-            BrowserInput.FromCode("Digit7") == Buttons.BFG9000 &&
-            BrowserInput.FromCode("F1") == Buttons.Menu);
+        (char Char, string Row)[] fontGlyphs =
+        [
+            ('A', ".###.#...##...#######...##...##...#"),
+            ('B', "####.#...##...#####.#...##...#####."),
+            ('C', ".#####....#....#....#....#.....####"),
+            ('D', "####.#...##...##...##...##...#####."),
+            ('E', "######....#....####.#....#....#####"),
+            ('F', "######....#....####.#....#....#...."),
+            ('G', ".#####....#....#.####...##...#.###."),
+            ('H', "#...##...##...#######...##...##...#"),
+            ('I', ".###...#....#....#....#....#...###."),
+            ('J', "..###...#....#....#....#.#..#..##.."),
+            ('K', "#...##..#.#.#..##...#.#..#..#.#...#"),
+            ('L', "#....#....#....#....#....#....#####"),
+            ('M', "#...###.###.#.##...##...##...##...#"),
+            ('N', "#...###..##.#.##..###...##...##...#"),
+            ('O', ".###.#...##...##...##...##...#.###."),
+            ('P', "####.#...##...#####.#....#....#...."),
+            ('Q', ".###.#...##...##...##.#.##..#..##.#"),
+            ('R', "####.#...##...#####.#.#..#..#.#...#"),
+            ('S', ".#####....#.....###.....#....#####."),
+            ('T', "#####..#....#....#....#....#....#.."),
+            ('U', "#...##...##...##...##...##...#.###."),
+            ('V', "#...##...##...##...##...#.#.#...#.."),
+            ('W', "#...##...##...##...##.#.###.###...#"),
+            ('X', "#...#" + "#...#" + ".#.#." + "..#.." + ".#.#." + "#...#" + "#...#"),
+            ('Y', "#...##...#.#.#...#....#....#....#.."),
+            ('Z', "#####....#...#...#...#...#....#####"),
+            ('0', ".###.#...##..###.#.###..##...#.###."),
+            ('1', "..#...##....#....#....#....#...###."),
+            ('2', ".###." + "#...#" + "....#" + "...#." + "..#.." + ".#..." + "#####"),
+            ('3', "####.....#....#.###.....#....#####."),
+            ('4', "...#...##..#.#.#..#.#####...#....#."),
+            ('5', "######....#....####.....#....#####."),
+            ('6', ".###.#....#....####.#...##...#.###."),
+            ('7', "#####....#...#...#...#....#....#..."),
+            ('8', ".###.#...##...#.###.#...##...#.###."),
+            ('9', ".###.#...##...#.####....#....#.###."),
+            ('-', "...............#####..............."),
+            ('/', "....#....#...#...#...#...#....#...."),
+            (':', ".......#....#.........#....#......."),
+        ];
+
+        foreach ((char c, string row) in fontGlyphs)
+        {
+            Check($"font-glyph-{c}", Font.Glyph(c) == row && row.Length == 35, new { c, row, actual = Font.Glyph(c) });
+            if (char.IsLetter(c))
+            {
+                char lowercase = char.ToLowerInvariant(c);
+                Check($"font-glyph-{lowercase}", Font.Glyph(lowercase) == row && row.Length == 35,
+                    new { c = lowercase, row, actual = Font.Glyph(lowercase) });
+            }
+        }
+        Check("font-glyph-unmapped", Font.Glyph('?') == new string('.', 35), Font.Glyph('?'));
+
+        (Buttons Expected, string[] Codes)[] browserKeyGroups =
+        [
+            (Buttons.Forward, ["KeyW", "ArrowUp"]),
+            (Buttons.Back, ["KeyS", "ArrowDown"]),
+            (Buttons.Left, ["KeyA"]),
+            (Buttons.Right, ["KeyD"]),
+            (Buttons.TurnLeft, ["ArrowLeft"]),
+            (Buttons.TurnRight, ["ArrowRight"]),
+            (Buttons.Use, ["KeyE", "Space"]),
+            (Buttons.Run, ["ShiftLeft", "ShiftRight"]),
+            (Buttons.Fire, ["ControlLeft", "ControlRight", "Mouse0"]),
+            (Buttons.Fist, ["Digit1"]),
+            (Buttons.Pistol, ["Digit2"]),
+            (Buttons.Shotgun, ["Digit3"]),
+            (Buttons.Chainsaw, ["Digit4"]),
+            (Buttons.Chaingun, ["Digit5"]),
+            (Buttons.RocketLauncher, ["Digit6"]),
+            (Buttons.PlasmaRifle, ["Digit7"]),
+            (Buttons.BFG9000, ["Digit8"]),
+            (Buttons.Map, ["Tab"]),
+            (Buttons.Restart, ["KeyR"]),
+            (Buttons.Menu, ["F1"]),
+            (Buttons.Save, ["F5"]),
+            (Buttons.Load, ["F9"])
+        ];
+        foreach ((Buttons expected, string[] codes) in browserKeyGroups)
+        {
+            foreach (string code in codes)
+            {
+                Buttons actual = BrowserInput.FromCode(code);
+                Check($"browser-key-{code}", actual == expected, new { code, actual, expected });
+            }
+        }
+        string[] unmappedBrowserKeys = ["NotAKey", ""];
+        foreach (string code in unmappedBrowserKeys)
+        {
+            Buttons actual = BrowserInput.FromCode(code);
+            Check($"browser-key-{(code == "" ? "empty" : code)}", actual == Buttons.None,
+                new { code, actual, expected = Buttons.None });
+        }
+        bool crossingResult = Map.Intersects(new(0, 0), new(2, 2), new(0, 2), new(2, 0), out double crossingT);
+        Check("map-intersects-crossing", crossingResult && crossingT is >= .499999 and <= .500001,
+            new { crossingResult, crossingT, expected = true, expectedT = .5 });
+        bool endpoint = Map.Intersects(new(0, 0), new(1, 0), new(1, 0), new(2, 0), out double endpointT);
+        Check("map-intersects-shared-endpoint", endpoint && endpointT == 1,
+            new { endpoint, endpointT, expected = true, expectedT = 1 });
+        bool parallel = Map.Intersects(new(0, 0), new(1, 0), new(0, 1), new(1, 1), out double parallelT);
+        Check("map-intersects-parallel-rejected", !parallel && parallelT == 0,
+            new { parallel, parallelT, expected = false, expectedT = 0 });
+        bool disjoint = Map.Intersects(new(0, 0), new(1, 0), new(2, 0), new(3, 0), out double disjointT);
+        Check("map-intersects-disjoint-rejected", !disjoint && disjointT == 0,
+            new { disjoint, disjointT, expected = false, expectedT = 0 });
+        bool collinearOverlap = Map.Intersects(new(0, 0), new(2, 0), new(1, 0), new(3, 0), out double collinearOverlapT);
+        Check("map-intersects-collinear-overlap", collinearOverlap && collinearOverlapT is >= .499999 and <= .500001,
+            new { collinearOverlap, collinearOverlapT, expected = true, expectedT = .5 });
+        (string Name, bool Valid)[] mapNames =
+        [
+            ("E1M1", true), ("E4M9", true),
+            ("MAP01", true), ("MAP32", true),
+            ("E0M1", false), ("E5M1", false), ("E1M0", false), ("E1M10", false),
+            ("MAP00", false), ("MAP33", false), ("MAP99", false),
+            ("MAP0", false), ("MAP001", false), ("MAP-1", false),
+            ("EM11", false), ("E1-X", false), ("e1m1", false), ("map01", false)
+        ];
+        foreach ((string name, bool valid) in mapNames)
+            Check($"wad-is-map-{name}", Wad.IsMap(name) == valid,
+                new { name, valid, actual = Wad.IsMap(name) });
+        (string Name, string Lump)[] musicNames =
+        [
+            ("E1M1", "D_E1M1"),
+            ("MAP01", "D_RUNNIN"),
+            ("MAP32", "D_ULTIMA"),
+            ("CUSTOM", "D_CUSTOM")
+        ];
+        foreach ((string name, string lump) in musicNames)
+            Check($"music-lump-name-{name}", Game.MusicLumpName(name) == lump,
+                new { name, lump, actual = Game.MusicLumpName(name) });
         static string[] Textures(Side side) => [side.Upper, side.Lower, side.Middle];
         static bool RepeatSwitch(int special) => special is 60 or 62 or 69 or 123 or 63 or 99 or 134 or 136;
         foreach (string file in Directory.GetFiles(fixtures, "switch-*.wad").Order(StringComparer.Ordinal))
@@ -517,10 +686,40 @@ try
         }
         Check("music-mus-roundtrip-duration", Math.Abs(musDuration - 70 / 140.0) < 1e-9, musDuration);
 
+        // --- WAD/Assets: public lump lookup behavior ---
+        {
+            byte[] lookupWadBytes = BuildMinimalWad([("TEST", [1, 2, 3]), ("TeSt", [4, 5, 6])]);
+            Wad lookupWad = new(lookupWadBytes);
+
+            byte[]? found = lookupWad.Find("tEsT");
+            Check("wad-find-case-insensitive-last-match",
+                found != null && found.AsSpan().SequenceEqual(new byte[] { 4, 5, 6 }),
+                new { found, expected = new byte[] { 4, 5, 6 } });
+            Check("wad-find-missing",
+                lookupWad.Find("MISSING") == null,
+                lookupWad.Find("MISSING"));
+
+            byte[] required = lookupWad.Require("test");
+            Check("wad-require-match",
+                required.AsSpan().SequenceEqual(new byte[] { 4, 5, 6 }),
+                new { required, expected = new byte[] { 4, 5, 6 } });
+
+            InvalidDataException? missingException = null;
+            try { lookupWad.Require("MissingLump"); }
+            catch (InvalidDataException ex) { missingException = ex; }
+            Check("wad-require-missing-name",
+                missingException?.Message.Contains("MissingLump", StringComparison.Ordinal) == true,
+                missingException?.Message);
+        }
+
         // --- WAD/Assets: a malformed DS* sound lump with a pathologically small sample rate must be rejected
         // cleanly instead of overflowing the 32-bit resampled-length computation into a negative array size
         // (observed pre-fix as an uncaught OverflowException instead of the usual InvalidDataException). ---
         {
+            Wad textureWad = new(BuildMinimalWad([("TEXTURE1", BuildTextureLump("FWALL1"))]));
+            Check("wad-texture-lowercase-lookup", textureWad.HasTexture("fwall1"));
+            Check("wad-texture-missing-lookup", !textureWad.HasTexture("MISSING"));
+
             byte[] overflowSound = BuildDmxSound(rate: 1, sampleCount: 100_000);
             byte[] badRateWad = BuildMinimalWad([("PLAYPAL", new byte[768]), ("PNAMES", Pack4(0)), ("DSTEST", overflowSound)]);
             Assets assets = new(new Wad(badRateWad), "MAP01");
@@ -587,7 +786,8 @@ try
                 game.Ammo == 0 && game.Projectiles.All(p => !(p.Rocket || p.Plasma || p.Bfg) || p.Exploded), game.Ammo);
             game = Load(prefix + "-unowned");
             Tick(game, selectButton);
-            Check(prefix + "-unowned", game.SelectedWeapon == Weapon.Pistol && game.Message.Contains("NOT OWNED", StringComparison.Ordinal), game.Message);
+            Check(prefix + "-unowned", game.SelectedWeapon == Weapon.Pistol && game.Message.Contains("NOT OWNED", StringComparison.Ordinal),
+                new { game.SelectedWeapon, game.Message });
             game = Load(prefix + "-combat"); Tick(game); Tick(game, Buttons.Fire, 350);
             Check(prefix + "-combat", game.Kills == 1, new { game.Kills, game.Ammo });
             game = Load(prefix + "-pickup"); Tick(game); Tick(game, Buttons.Forward, 20); Tick(game, Buttons.Restart);
@@ -621,6 +821,38 @@ try
             Check("chainsaw-map-carry", game.Map.Name == "E1M2" && game.HasChainsaw, new { game.Map.Name, game.SelectedWeapon });
             game = Load("chainsaw-death"); Tick(game, count: 800);
             Check("chainsaw-death", game.Health == 0, game.Health);
+        }
+        // Fist/Berserk melee uses short reach and classic random damage ranges, with no ammo cost.
+        {
+            Game game = Load("chainsaw-combat"); Tick(game);
+            Actor? enemy = game.Actors.SingleOrDefault(a => a.Enemy && !a.Removed);
+            if (enemy != null)
+            {
+                int before = enemy.Health;
+                Tick(game, Buttons.Fist);
+                Tick(game, Buttons.Fire);
+                int damage = before - enemy.Health;
+                Check("fist-normal-reach-damage",
+                    game.SelectedWeapon == Weapon.Fist && game.WeaponHasNoAmmo &&
+                    damage is >= 2 and <= 20,
+                    new { selected = game.SelectedWeapon, noAmmo = game.WeaponHasNoAmmo, damage });
+            }
+            else
+            {
+                Check("fist-normal-reach-damage", false, "chainsaw-combat fixture has no enemy");
+            }
+
+            Game berserk = Load("powerup-2023"); Tick(berserk);
+            Actor enemy2 = new(new Thing(new Vec(32, 0), 0, 3001, 7), "POSS", true, true, 20, 1000);
+            berserk.Actors.Add(enemy2);
+            Tick(berserk, Buttons.Fist);
+            int berserkBefore = enemy2.Health;
+            Tick(berserk, Buttons.Fire);
+            int berserkDamage = berserkBefore - enemy2.Health;
+            Check("fist-berserk-bonus-damage",
+                berserk.HasBerserk && berserk.SelectedWeapon == Weapon.Fist &&
+                berserkDamage is >= 20 and <= 200,
+                new { berserk = berserk.HasBerserk, selected = berserk.SelectedWeapon, berserkDamage });
         }
         foreach (string name in new[] { "last-baron", "two-barons", "knight", "mixed", "wrong-map", "no-tag" })
         {
@@ -765,9 +997,31 @@ try
                 new { active, game.Items, game.TotalItems });
             string save = game.Save();
             bool restored = game.TryLoad(save, out string? error);
+            bool berserkRestored = type != 2023 || game.HasBerserk;
             Check($"powerup-{type}-save-reset", restored && game.InvulnerabilityTime == 0 &&
                 game.InvisibilityTime == 0 && game.RadiationSuitTime == 0 && game.LightAmpTime == 0 &&
-                !game.HasComputerMap && !game.HasBerserk, new { restored, error });
+                !game.HasComputerMap && (type != 2023 ? !game.HasBerserk : berserkRestored),
+                new { restored, error, game.HasBerserk });
+        }
+        {
+            Game before = Load("powerup-2023");
+            Tick(before);
+            string save = before.Save();
+            Check("savegame-berserk-round-trip",
+                before.HasBerserk && save.Contains("\"Version\":7") && save.Contains("\"HasBerserk\":true"),
+                new { before.HasBerserk, save });
+            Game restored = Load("powerup-2023");
+            bool loaded = restored.TryLoad(save, out string? loadError);
+            Check("savegame-berserk-restored", loaded && restored.HasBerserk,
+                new { loaded, loadError, restored.HasBerserk });
+
+            string legacyJson = Regex.Replace(save, @",""HasBerserk"":true", "");
+            legacyJson = Regex.Replace(legacyJson, "\"Version\":7", "\"Version\":6");
+            Game legacy = Load("powerup-2023");
+            bool legacyLoaded = legacy.TryLoad(legacyJson, out string? legacyError);
+            Check("savegame-berserk-legacy-default",
+                legacyLoaded && !legacy.HasBerserk,
+                new { legacyLoaded, legacyError, legacy.HasBerserk });
         }
         foreach (string kind in new[] { "control", "invulnerability", "radsuit" })
         {
@@ -790,6 +1044,22 @@ try
             TextureAnimation.FrameIndex(0, 4) == 0 && TextureAnimation.FrameIndex(7, 4) == 0 &&
             TextureAnimation.FrameIndex(8, 4) == 1 && TextureAnimation.FrameIndex(31, 4) == 3 &&
             TextureAnimation.FrameIndex(32, 4) == 0 && TextureAnimation.FrameIndex(8 * 4 * 97 + 16, 4) == 2);
+        Check("texture-animation-frame-index-rejects-negative-tics",
+            RejectsTics(-1));
+        Check("texture-animation-frame-index-direct-tic-values",
+            TextureAnimation.FrameIndex(0, 4) == 0 &&
+            TextureAnimation.FrameIndex(8, 4) == 1 &&
+            TextureAnimation.FrameIndex(31, 4) == 3 &&
+            RejectsTics(-1));
+        Check("texture-animation-frame-index-rejects-non-positive-count",
+            RejectsFrameCount(0) && RejectsFrameCount(-1));
+        Check("texture-animation-frame-index-positive-count-range",
+            Enumerable.Range(1, 8).All(frameCount =>
+                Enumerable.Range(0, frameCount * TextureAnimation.TicsPerFrame * 2 + 1).All(tics =>
+                {
+                    int frame = TextureAnimation.FrameIndex(tics, frameCount);
+                    return frame >= 0 && frame < frameCount;
+                })));
         // Missing frames (not present in the loaded WAD) fall back to the original static name.
         Check("texture-animation-missing-frame-falls-back",
             TextureAnimation.Flat("NUKAGE1", TextureAnimation.TicsPerFrame, _ => false) == "NUKAGE1" &&

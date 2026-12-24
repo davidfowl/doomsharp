@@ -9,9 +9,7 @@ public sealed class Wad
     public List<Lump> Lumps { get; } = [];
     public List<string> Maps => Lumps.Where(l => IsMap(l.Name)).Select(l => l.Name).ToList();
 
-#if !NETWASM
     public Wad(string path) : this(File.ReadAllBytes(path)) { }
-#endif
 
     public Wad(byte[] bytes)
     {
@@ -43,6 +41,7 @@ public sealed class Wad
     /// </summary>
     public bool HasTexture(string name)
     {
+        name = name.ToUpperInvariant();
         foreach (string lump in new[] { "TEXTURE1", "TEXTURE2" })
         {
             byte[]? b = Find(lump);
@@ -58,10 +57,15 @@ public sealed class Wad
         }
         return false;
     }
-    public static bool IsMap(string name) => (name.Length == 4 && name[0] == 'E' && char.IsAsciiDigit(name[1]) &&
-        name[2] == 'M' && char.IsAsciiDigit(name[3])) ||
-        (name.Length == 5 && name.StartsWith("MAP", StringComparison.Ordinal) &&
-         char.IsAsciiDigit(name[3]) && char.IsAsciiDigit(name[4]));
+    public static bool IsMap(string name) => name.Length switch
+    {
+        4 => name[0] == 'E' && name[1] is >= '1' and <= '4' &&
+            name[2] == 'M' && name[3] is >= '1' and <= '9',
+        5 when name.StartsWith("MAP", StringComparison.Ordinal) =>
+            name[3] is >= '0' and <= '9' && name[4] is >= '0' and <= '9' &&
+            (name[3] - '0') * 10 + (name[4] - '0') is >= 1 and <= 32,
+        _ => false
+    };
     public static string Name(byte[] b, int offset) =>
         Encoding.ASCII.GetString(b, offset, 8).TrimEnd('\0').ToUpperInvariant();
     public static short I16(byte[] b, int offset) => BinaryPrimitives.ReadInt16LittleEndian(b.AsSpan(offset, 2));
@@ -369,10 +373,33 @@ public sealed class Map
         Vec d = to - from, e = b - a;
         double cross = Vec.Cross(d, e);
         t = 0;
-        if (Math.Abs(cross) < 1e-9) return false;
-        t = Vec.Cross(a - from, e) / cross;
-        double u = Vec.Cross(a - from, d) / cross;
-        return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+        if (Math.Abs(cross) >= 1e-9)
+        {
+            t = Vec.Cross(a - from, e) / cross;
+            double u = Vec.Cross(a - from, d) / cross;
+            return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+        }
+
+        if (Math.Abs(Vec.Cross(a - from, e)) >= 1e-9) return false;
+        double dd = Vec.Dot(d, d);
+        if (dd < 1e-18)
+        {
+            double ee = Vec.Dot(e, e);
+            if (ee < 1e-18) return from == a;
+            double u = Vec.Dot(from - a, e) / ee;
+            return u >= 0 && u <= 1;
+        }
+
+        double aT = Vec.Dot(a - from, d) / dd;
+        double bT = Vec.Dot(b - from, d) / dd;
+        t = Math.Max(0, Math.Min(aT, bT));
+        double endT = Math.Min(1, Math.Max(aT, bT));
+        if (t > endT)
+        {
+            t = 0;
+            return false;
+        }
+        return true;
     }
 
     public static double CircleImpact(Vec from, Vec to, Vec center, double radius)
