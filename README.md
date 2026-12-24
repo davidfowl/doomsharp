@@ -16,7 +16,7 @@ trying another WAD.
 
 | Version | What runs |
 |---|---|
-| [Play .NET WASM (Blazor AOT)](https://davidfowl.github.io/doomsharp/) | The C# engine compiled ahead of time for the browser. |
+| [Play .NET WASM (AOT)](https://davidfowl.github.io/doomsharp/) | The C# engine compiled ahead of time for the browser. |
 | [Play NetWasm](https://davidfowl.github.io/doomsharp/netwasm/) | The same engine compiled with the experimental [NetWasm toolchain](NetWasm/README.md). |
 
 These links point to GitHub Pages and require a successful deployment. Both
@@ -40,7 +40,7 @@ locally (without publishing), install the browser workload and open
 
 ```sh
 dotnet workload install wasm-tools
-dotnet run --project Browser/DoomSharp.Browser.csproj -c Release --urls http://localhost:5187
+dotnet run --project Browser/DoomSharp.Browser.csproj -c Release
 ```
 
 For publishing and other ways to run it, see [desktop and browser instructions](docs/PLAYING.md)

@@ -21,4 +21,3 @@ canvas:focus { outline: 2px solid #9cf; }
 }
 #status { min-height: 1.5em; }
 a { color: #9cf; }
-#blazor-error-ui { display: none; background: #600; padding: 1rem; }

@@ -816,7 +816,6 @@ try
     }
     Check("no-unhandled-browser-errors", errors.Count == 0, errors);
     Check("resources-stay-under-base-path", outsideBase.Count == 0, outsideBase);
-    Check("no-false-fatal-error-banner", !await page.Locator("#blazor-error-ui").IsVisibleAsync());
 }
 catch (Exception ex) when (ex is PlaywrightException or IOException or InvalidOperationException or TimeoutException)
 {

@@ -1,6 +1,6 @@
 # Playing and publishing DoomSharp
 
-Start with the [quick start](../README.md#quick-start) to run the desktop or Blazor host.
+Start with the [quick start](../README.md#quick-start) to run the desktop or .NET WASM host.
 For the second browser runtime, see the [NetWasm instructions](../NetWasm/README.md).
 
 ## Native desktop
@@ -61,7 +61,7 @@ not qualify every later revision.
 
 ## Browser WebAssembly
 
-The site offers two browser runtimes: **.NET WASM (Blazor AOT)** at
+The site offers two browser runtimes: **.NET WASM (AOT)** at
 `/doomsharp/` and **NetWasm** at `/doomsharp/netwasm/`. Both use the same C#
 engine and Freedoom WAD, with separate browser modules. NetWasm targets
 its narrower `netwasm0.1` API profile; only the desktop-only `Wad(string path)`
@@ -83,7 +83,8 @@ map name such as `E1M2`; leave it blank for the first map. A local WAD is proces
 on your device, not uploaded. Use only lawfully obtained assets.
 
 The browser runs the same C# engine source files as the desktop executable.
-It uses the .NET WebAssembly runtime via Blazor, not a server-side game process.
+It uses the .NET WebAssembly runtime (`Microsoft.NET.Sdk.WebAssembly`) with a small JavaScript host,
+not Blazor or a server-side game process.
 Release builds compile the engine ahead of time for WebAssembly performance;
 the first publish is slower and needs the `wasm-tools` workload.
 The renderer is software-based; frame rate depends on map complexity and browser.

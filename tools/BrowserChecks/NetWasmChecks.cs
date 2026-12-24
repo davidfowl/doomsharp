@@ -141,8 +141,8 @@ internal static class NetWasmChecks
             if (baselineChecksum is not null && baselineChecksum != checksum)
                 throw new InvalidOperationException("The two runtimes rendered different benchmark checksums; speed comparison is invalid.");
             baselineChecksum = checksum;
-            await page.ScreenshotAsync(new() { Path = Path.Combine(output, runtime.Length == 0 ? "blazor.png" : "netwasm.png") });
-            results.Add(new { runtime = runtime.Length == 0 ? "blazor-aot" : "netwasm", url,
+            await page.ScreenshotAsync(new() { Path = Path.Combine(output, runtime.Length == 0 ? "dotnet.png" : "netwasm.png") });
+            results.Add(new { runtime = runtime.Length == 0 ? "dotnet-aot" : "netwasm", url,
                 renderMilliseconds = timings[timings.Count / 2], samplesMilliseconds = timings,
                 checksum,
                 firstLoad = downloads,

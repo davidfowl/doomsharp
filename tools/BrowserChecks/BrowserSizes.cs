@@ -49,7 +49,7 @@ internal static class BrowserSizes
                 architecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),
                 processors = Environment.ProcessorCount },
             method = "Release published file footprint and first-load same-origin navigation/resource Performance entries (decodedBodySize) in fresh headless Chromium contexts, raw bytes excluding shared Freedoom assets and comparison data; 120 consecutive software renders of paused initial E1M1, wall-clock performance.now; median of five samples per runtime.",
-            blazorBytes = Size(framework) + new[] { "index.html", "host.js", "style.css" }.Sum(file => new FileInfo(Path.Combine(site, file)).Length),
+            dotnetBytes = Size(framework) + new[] { "index.html", "main.js", "host.js", "style.css" }.Sum(file => new FileInfo(Path.Combine(site, file)).Length),
             netwasmBytes = Size(netwasm),
             render,
         };

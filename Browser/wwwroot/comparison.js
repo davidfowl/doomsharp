@@ -13,7 +13,7 @@ try {
     for (const text of ["Runtime", "First load (raw)", "Published files (raw)", "120 renders"])
         header.insertCell().textContent = text;
     for (const [runtime, bytes, label] of [
-        ["blazor-aot", stats.blazorBytes, ".NET WASM (Blazor AOT)"],
+        ["dotnet-aot", stats.dotnetBytes, ".NET WASM (AOT)"],
         ["netwasm", stats.netwasmBytes, "NetWasm"]]) {
         const row = table.insertRow();
         row.insertCell().textContent = label;
