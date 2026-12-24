@@ -16,8 +16,10 @@ two .NET variants.
 
 The identical shared Freedoom WAD/credits and comparison data are excluded from
 first-load size; licenses, `.br`/`.gz` sidecars, maps and PDBs are excluded from
-published runtime footprint. These are **raw bytes**, not compressed HTTP
-transfer size. Render time measures renderer throughput, **not** full gameplay
+published runtime footprint. Sizes are **raw bytes**, not compressed HTTP
+transfer size, except the **Published files (Brotli)** column: the same published
+files, each compressed with Brotli quality 11 and a 24-bit window for all three
+runtimes, whatever the host serves. Render time measures renderer throughput, **not** full gameplay
 frame rate, startup, WAD loading, audio or input latency. Results depend on the
 CI runner and browser, not just the runtime.
 

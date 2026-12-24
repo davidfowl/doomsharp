@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text.Json;
 using Microsoft.Playwright;
 
@@ -20,10 +21,11 @@ internal static class BrowserSizes
                         table.rows[2].cells[0].textContent === 'Native AOT' &&
                         table.rows[3].cells[0].textContent === 'NetWasm' &&
                         [...table.rows].slice(1).every(row =>
-                            row.cells.length === 4 &&
+                            row.cells.length === 5 &&
                             row.cells[1].textContent.includes('MiB') &&
                             row.cells[2].textContent.includes('MiB') &&
-                            row.cells[3].textContent.includes('ms'));
+                            row.cells[3].textContent.includes('MiB') &&
+                            row.cells[4].textContent.includes('ms'));
                 }
                 """, null, new() { Timeout = 120000 });
             foreach (var (target, label) in new[] { ("", "Mono AOT"), ("nativeaot/", "Native AOT"), ("netwasm/", "NetWasm") })
@@ -49,11 +51,25 @@ internal static class BrowserSizes
             !path.EndsWith(".gz", StringComparison.OrdinalIgnoreCase) &&
             !path.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase) &&
             !path.EndsWith(".map", StringComparison.OrdinalIgnoreCase);
-        static long Size(string directory) => Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
-            .Where(Primary).Sum(path => new FileInfo(path).Length);
-        static long DotnetSize(string directory, string framework) =>
-            Size(framework) + new[] { "index.html", "main.js", "host.js", "style.css", "comparison.js" }
-                .Sum(file => new FileInfo(Path.Combine(directory, file)).Length);
+        static IEnumerable<string> Files(string directory) => Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
+            .Where(Primary);
+        static string[] DotnetFiles(string directory, string framework) =>
+            [.. Files(framework), .. new[] { "index.html", "main.js", "host.js", "style.css", "comparison.js" }
+                .Select(file => Path.Combine(directory, file))];
+        static long Size(string[] files) => files.Sum(path => new FileInfo(path).Length);
+        // Brotli quality 11 with a 24-bit window, as `brotli -q 11 -w 24` writes, so every runtime's
+        // compressed footprint is measured the same way regardless of the host's encoding.
+        static long BrotliSize(string[] files) => files.Sum(path =>
+        {
+            byte[] source = File.ReadAllBytes(path);
+            byte[] destination = new byte[BrotliEncoder.GetMaxCompressedLength(source.Length)];
+            if (!BrotliEncoder.TryCompress(source, destination, out int written, quality: 11, window: 24))
+                throw new InvalidOperationException("Brotli compression failed: " + path);
+            return (long)written;
+        });
+        string[] dotnetFiles = DotnetFiles(site, framework);
+        string[] nativeAotFiles = DotnetFiles(Path.Combine(site, "nativeaot"), nativeAot);
+        string[] netwasmFiles = [.. Files(netwasm)];
         JsonElement render = JsonDocument.Parse(File.ReadAllText(Path.Combine(measurements, "render-comparison.json"))).RootElement;
         var result = new
         {
@@ -61,10 +77,13 @@ internal static class BrowserSizes
             host = new { os = System.Runtime.InteropServices.RuntimeInformation.OSDescription,
                 architecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),
                 processors = Environment.ProcessorCount },
-            method = "Release published file footprint and first-load same-origin navigation/resource Performance entries (decodedBodySize) in fresh headless Chromium contexts, raw bytes excluding shared Freedoom assets and comparison data; 120 consecutive software renders of paused initial E1M1, wall-clock performance.now; median of five samples per runtime.",
-            dotnetBytes = DotnetSize(site, framework),
-            nativeAotBytes = DotnetSize(Path.Combine(site, "nativeaot"), nativeAot),
-            netwasmBytes = Size(netwasm),
+            method = "Release published file footprint and first-load same-origin navigation/resource Performance entries (decodedBodySize) in fresh headless Chromium contexts, raw bytes excluding shared Freedoom assets and comparison data, and the same published files compressed with Brotli quality 11 (24-bit window); 120 consecutive software renders of paused initial E1M1, wall-clock performance.now; median of five samples per runtime.",
+            dotnetBytes = Size(dotnetFiles),
+            nativeAotBytes = Size(nativeAotFiles),
+            netwasmBytes = Size(netwasmFiles),
+            dotnetBrotliBytes = BrotliSize(dotnetFiles),
+            nativeAotBrotliBytes = BrotliSize(nativeAotFiles),
+            netwasmBrotliBytes = BrotliSize(netwasmFiles),
             render,
         };
         File.WriteAllText(Path.Combine(site, "comparison.json"), JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));

@@ -64,12 +64,10 @@ not qualify every later revision.
 The site offers three browser runtimes: **Mono AOT** at `/doomsharp/`,
 **Native AOT** at `/doomsharp/nativeaot/`, and **NetWasm** at `/doomsharp/netwasm/`.
 All three use the same C# engine and Freedoom WAD. Mono AOT and Native AOT
-also share the browser host. NetWasm targets
-its narrower `netwasm0.1` API profile; only the desktop-only `Wad(string path)`
-and `Renderer.SavePpm` filesystem methods are excluded from this target. It
-uses the same Canvas/WebAudio browser adapter and supports the same local WAD,
-keyboard/pointer controls, music/effects and local saves. NetWasm runs on the
-main browser thread, and a synchronous export (notably WAD initialization) can
+also share the browser host. NetWasm targets `net10.0-netwasm` and compiles the
+same engine files unchanged. It uses the same Canvas/WebAudio browser adapter
+and supports the same local WAD, keyboard/pointer controls, music/effects and
+local saves. NetWasm runs on the main browser thread, and a synchronous export (notably WAD initialization) can
 block interaction temporarily. The NetWasm toolchain is pre-1.0; the exact SDK
 version is pinned in `NetWasm/global.json`.
 
